@@ -1,6 +1,10 @@
 # Generated GitHub Pages site
 _site/
 
+# Python cache
+__pycache__/
+*.py[cod]
+
 # Logs
 logs
 *.log

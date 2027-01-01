@@ -739,6 +739,39 @@ def probe_json(url: str) -> dict[str, Any] | None:
         return None
 
 
+def summarize_repo_for_accounts(repo: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "name": repo["name"],
+        "full_name": repo["full_name"],
+        "html_url": repo["html_url"],
+        "description": repo.get("description"),
+        "created_at": repo["created_at"],
+        "pushed_at": repo.get("pushed_at"),
+        "size_kb": int(repo.get("size_kb") or 0),
+        "commit_count": int(repo.get("commit_count") or 0),
+        "stars": int(repo.get("stars") or 0),
+        "primary_language": repo.get("primary_language"),
+        "archived": bool(repo.get("archived")),
+        "fork": bool(repo.get("fork")),
+        "has_pages": bool(repo.get("has_pages")),
+        "site_url": repo.get("site_url"),
+        "version": repo.get("version"),
+        "license": repo.get("license"),
+    }
+
+
+def sort_account_repos(repos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(
+        repos,
+        key=lambda r: (
+            r.get("pushed_at") or "",
+            r.get("created_at") or "",
+            r.get("name", "").lower(),
+        ),
+        reverse=True,
+    )
+
+
 def fetch_linked_account_summary(
     account_cfg: dict[str, Any],
     rest_token: str | None,
@@ -751,10 +784,10 @@ def fetch_linked_account_summary(
         "login": login,
         "id": account_cfg.get("id"),
         "display_name": account_cfg.get("display_name") or login,
-        "noreply_email": account_cfg.get("noreply_email"),
         "role": account_cfg.get("role", "linked"),
         "html_url": f"https://github.com/{login}",
         "created_at": None,
+        "active_since": account_cfg.get("active_since"),
         "catalog_repo": account_cfg.get("catalog_repo"),
         "catalog_url": account_cfg.get("catalog_url"),
         "api_url": account_cfg.get("api_url"),
@@ -773,7 +806,10 @@ def fetch_linked_account_summary(
         "last_checked_at": checked_at,
         "error": None,
         "top_languages": [],
+        "repositories": [],
     }
+    if account_cfg.get("noreply_email"):
+        entry["noreply_email"] = account_cfg["noreply_email"]
 
     # 1. Prefer native Catalog API v1 endpoint (zero GitHub API quota).
     candidate_v1 = account_cfg.get("api_url") or f"https://{login}.github.io/catalog/api/v1/catalog.json"
@@ -786,18 +822,31 @@ def fetch_linked_account_summary(
     ):
         acc = v1_data.get("account") or {}
         summary = v1_data["summary"]
-        pushes = [normalize_utc_iso(r.get("pushed_at")) for r in v1_data["repositories"] if r.get("pushed_at")]
+        created_at = normalize_utc_iso(acc.get("created_at"))
+        v1_repos = v1_data["repositories"]
+        pushes = [normalize_utc_iso(r.get("pushed_at")) for r in v1_repos if r.get("pushed_at")]
+        summarized_repos = sort_account_repos([
+            summarize_repo_for_accounts(
+                {
+                    **r,
+                    "created_at": normalize_utc_iso(r.get("created_at")) or checked_at,
+                    "pushed_at": normalize_utc_iso(r.get("pushed_at")),
+                }
+            )
+            for r in v1_repos
+        ])
         entry.update(
             {
                 "id": acc.get("id") or entry["id"],
                 "display_name": acc.get("name") or entry["display_name"],
-                "created_at": normalize_utc_iso(acc.get("created_at")),
+                "created_at": created_at,
+                "active_since": created_at[:10] if created_at else entry["active_since"],
                 "catalog_repo": entry["catalog_repo"] or f"{login}/catalog",
                 "catalog_url": acc.get("catalog_url") or f"https://{login}.github.io/catalog/",
                 "api_url": candidate_v1,
                 "source_mode": "catalog_api_v1",
                 "source_generated_at": normalize_utc_iso(v1_data.get("generated_at")),
-                "public_repositories": int(summary.get("public_repositories", len(v1_data["repositories"]))),
+                "public_repositories": int(summary.get("public_repositories", len(v1_repos))),
                 "archived_repositories": int(summary.get("archived_repositories", 0)),
                 "fork_repositories": int(summary.get("fork_repositories", 0)),
                 "pages_enabled_repositories": int(summary.get("pages_enabled_repositories", 0)),
@@ -807,6 +856,7 @@ def fetch_linked_account_summary(
                 "contributions_all_years": summary.get("contributions_all_years"),
                 "latest_push_at": max((p for p in pushes if p), default=None),
                 "top_languages": summary.get("top_languages") or [],
+                "repositories": summarized_repos,
             }
         )
         candidate_contrib = (
@@ -828,6 +878,11 @@ def fetch_linked_account_summary(
         and isinstance(legacy_data.get("repositories"), list)
         and str(legacy_data.get("account", "")).lower() == login.lower()
     )
+    legacy_by_name = (
+        {str(r.get("name", "")): r for r in legacy_data["repositories"]}
+        if has_legacy and legacy_data is not None
+        else {}
+    )
 
     # Enrich via GitHub REST API (or full fallback if no legacy catalog exists).
     try:
@@ -836,6 +891,7 @@ def fetch_linked_account_summary(
         created_at = normalize_utc_iso(user.get("created_at"))
         entry["id"] = user.get("id") or entry["id"]
         entry["created_at"] = created_at
+        entry["active_since"] = created_at[:10] if created_at else entry["active_since"]
         entry["html_url"] = user.get("html_url") or entry["html_url"]
 
         has_catalog_repo = any(r["name"].lower() == "catalog" for r in repos)
@@ -856,6 +912,7 @@ def fetch_linked_account_summary(
             limit=5,
         )
 
+        summarized_repos: list[dict[str, Any]] = []
         if has_legacy and legacy_data is not None:
             l_repos = legacy_data["repositories"]
             entry["source_mode"] = "legacy_repositories_json"
@@ -866,6 +923,34 @@ def fetch_linked_account_summary(
             entry["public_repositories"] = len(l_repos)
             entry["total_commits_default_branch"] = sum(int(r.get("commit_count") or 0) for r in l_repos)
             entry["total_size_kb"] = sum(int(r.get("size_kb") or 0) for r in l_repos)
+            for repo in repos:
+                l_repo = legacy_by_name.get(repo["name"], {})
+                lic_obj = repo.get("license") or {}
+                lic_id = lic_obj.get("spdx_id")
+                if lic_id in ("", "NOASSERTION"):
+                    lic_id = None
+                summarized_repos.append(
+                    summarize_repo_for_accounts(
+                        {
+                            "name": repo["name"],
+                            "full_name": repo.get("full_name") or f"{login}/{repo['name']}",
+                            "html_url": repo["html_url"],
+                            "description": repo.get("description"),
+                            "created_at": normalize_utc_iso(repo.get("created_at")) or checked_at,
+                            "pushed_at": normalize_utc_iso(repo.get("pushed_at")),
+                            "size_kb": int(l_repo.get("size_kb") if l_repo.get("size_kb") is not None else (repo.get("size") or 0)),
+                            "commit_count": int(l_repo.get("commit_count") or 0),
+                            "stars": int(repo.get("stargazers_count") or 0),
+                            "primary_language": repo.get("language"),
+                            "archived": bool(repo.get("archived")),
+                            "fork": bool(repo.get("fork")),
+                            "has_pages": bool(repo.get("has_pages")),
+                            "site_url": derive_site_url(login, repo["name"]) if repo.get("has_pages") else None,
+                            "version": None,
+                            "license": lic_id,
+                        }
+                    )
+                )
         else:
             entry["source_mode"] = "github_api"
             entry["source_generated_at"] = checked_at
@@ -873,13 +958,42 @@ def fetch_linked_account_summary(
             entry["total_size_kb"] = sum(int(r.get("size") or 0) for r in repos)
             commits_sum = 0
             for repo in repos:
+                repo_commits = 0
                 try:
-                    commits_sum += fetch_commit_count(
+                    repo_commits = fetch_commit_count(
                         login, repo["name"], repo.get("default_branch") or "main", rest_token
                     )
                 except Exception as exc:
                     print(f"Warning: commit count failed for {login}/{repo['name']}: {exc}", file=sys.stderr)
+                commits_sum += repo_commits
+                lic_obj = repo.get("license") or {}
+                lic_id = lic_obj.get("spdx_id")
+                if lic_id in ("", "NOASSERTION"):
+                    lic_id = None
+                summarized_repos.append(
+                    summarize_repo_for_accounts(
+                        {
+                            "name": repo["name"],
+                            "full_name": repo.get("full_name") or f"{login}/{repo['name']}",
+                            "html_url": repo["html_url"],
+                            "description": repo.get("description"),
+                            "created_at": normalize_utc_iso(repo.get("created_at")) or checked_at,
+                            "pushed_at": normalize_utc_iso(repo.get("pushed_at")),
+                            "size_kb": int(repo.get("size") or 0),
+                            "commit_count": repo_commits,
+                            "stars": int(repo.get("stargazers_count") or 0),
+                            "primary_language": repo.get("language"),
+                            "archived": bool(repo.get("archived")),
+                            "fork": bool(repo.get("fork")),
+                            "has_pages": bool(repo.get("has_pages")),
+                            "site_url": derive_site_url(login, repo["name"]) if repo.get("has_pages") else None,
+                            "version": None,
+                            "license": lic_id,
+                        }
+                    )
+                )
             entry["total_commits_default_branch"] = commits_sum
+        entry["repositories"] = sort_account_repos(summarized_repos)
 
         contrib_payload, _ = fetch_contributions(
             login,
@@ -888,7 +1002,6 @@ def fetch_linked_account_summary(
                 "login": login,
                 "id": entry["id"],
                 "name": entry["display_name"],
-                "noreply_email": entry["noreply_email"],
                 "html_url": entry["html_url"],
                 "catalog_url": entry["catalog_url"],
                 "created_at": created_at,
@@ -911,6 +1024,29 @@ def fetch_linked_account_summary(
             entry["public_repositories"] = len(l_repos)
             entry["total_commits_default_branch"] = sum(int(r.get("commit_count") or 0) for r in l_repos)
             entry["total_size_kb"] = sum(int(r.get("size_kb") or 0) for r in l_repos)
+            entry["repositories"] = sort_account_repos([
+                summarize_repo_for_accounts(
+                    {
+                        "name": r["name"],
+                        "full_name": f"{login}/{r['name']}",
+                        "html_url": r["html_url"],
+                        "description": None,
+                        "created_at": normalize_utc_iso(r.get("created_at")) or checked_at,
+                        "pushed_at": None,
+                        "size_kb": int(r.get("size_kb") or 0),
+                        "commit_count": int(r.get("commit_count") or 0),
+                        "stars": 0,
+                        "primary_language": None,
+                        "archived": False,
+                        "fork": False,
+                        "has_pages": False,
+                        "site_url": None,
+                        "version": None,
+                        "license": None,
+                    }
+                )
+                for r in l_repos
+            ])
             entry["error"] = f"Partial REST enrichment failed: {str(exc)[:180]}"
         else:
             entry["error"] = str(exc)[:220]
@@ -932,36 +1068,41 @@ def build_accounts_overview(
         if acc["login"].lower() == hub_login.lower():
             p_acc = primary_catalog["account"]
             p_sum = primary_catalog["summary"]
+            p_created = p_acc.get("created_at")
             pushes = [r["pushed_at"] for r in primary_catalog["repositories"] if r.get("pushed_at")]
-            results.append(
-                {
-                    "login": p_acc["login"],
-                    "id": p_acc.get("id"),
-                    "display_name": p_acc.get("name") or acc.get("display_name"),
-                    "noreply_email": p_acc.get("noreply_email") or acc.get("noreply_email"),
-                    "role": "primary",
-                    "html_url": p_acc["html_url"],
-                    "created_at": p_acc.get("created_at"),
-                    "catalog_repo": acc.get("catalog_repo") or f"{p_acc['login']}/catalog",
-                    "catalog_url": p_acc.get("catalog_url"),
-                    "api_url": acc.get("api_url"),
-                    "contributions_api_url": acc.get("contributions_api_url") if primary_contributions else None,
-                    "source_mode": "catalog_api_v1",
-                    "source_generated_at": primary_catalog["generated_at"],
-                    "public_repositories": p_sum["public_repositories"],
-                    "archived_repositories": p_sum["archived_repositories"],
-                    "fork_repositories": p_sum["fork_repositories"],
-                    "pages_enabled_repositories": p_sum["pages_enabled_repositories"],
-                    "total_commits_default_branch": p_sum["total_commits_default_branch"],
-                    "total_size_kb": p_sum["total_size_kb"],
-                    "total_stars": p_sum["total_stars"],
-                    "contributions_all_years": p_sum.get("contributions_all_years"),
-                    "latest_push_at": max(pushes) if pushes else None,
-                    "last_checked_at": primary_catalog["generated_at"],
-                    "error": None,
-                    "top_languages": p_sum.get("top_languages") or [],
-                }
-            )
+            primary_entry: dict[str, Any] = {
+                "login": p_acc["login"],
+                "id": p_acc.get("id"),
+                "display_name": p_acc.get("name") or acc.get("display_name"),
+                "role": "primary",
+                "html_url": p_acc["html_url"],
+                "created_at": p_created,
+                "active_since": p_created[:10] if p_created else acc.get("active_since"),
+                "catalog_repo": acc.get("catalog_repo") or f"{p_acc['login']}/catalog",
+                "catalog_url": p_acc.get("catalog_url"),
+                "api_url": acc.get("api_url"),
+                "contributions_api_url": acc.get("contributions_api_url") if primary_contributions else None,
+                "source_mode": "catalog_api_v1",
+                "source_generated_at": primary_catalog["generated_at"],
+                "public_repositories": p_sum["public_repositories"],
+                "archived_repositories": p_sum["archived_repositories"],
+                "fork_repositories": p_sum["fork_repositories"],
+                "pages_enabled_repositories": p_sum["pages_enabled_repositories"],
+                "total_commits_default_branch": p_sum["total_commits_default_branch"],
+                "total_size_kb": p_sum["total_size_kb"],
+                "total_stars": p_sum["total_stars"],
+                "contributions_all_years": p_sum.get("contributions_all_years"),
+                "latest_push_at": max(pushes) if pushes else None,
+                "last_checked_at": primary_catalog["generated_at"],
+                "error": None,
+                "top_languages": p_sum.get("top_languages") or [],
+                "repositories": sort_account_repos([
+                    summarize_repo_for_accounts(r) for r in primary_catalog["repositories"]
+                ]),
+            }
+            if p_acc.get("noreply_email") or acc.get("noreply_email"):
+                primary_entry["noreply_email"] = p_acc.get("noreply_email") or acc.get("noreply_email")
+            results.append(primary_entry)
         else:
             print(f"Checking linked account: {acc['login']}...", flush=True)
             results.append(fetch_linked_account_summary(acc, rest_token, graphql_token, auth_mode))

@@ -17,9 +17,11 @@ Once a repository publishes `/api/v1/catalog.json` on GitHub Pages, `kreier/cata
 | `/api/v1/accounts.json` | Hub only | Multi-account rollup published by `kreier/catalog` (`AccountsOverviewResponse`). |
 | `/api/v1/openapi.yaml` / `.json` | Reference | Published by `kreier/catalog`; sibling repos reference its URL in `api_spec`. |
 
-## Migrating `flynn0/catalog`
+## Migrating `flynn0/catalog` (and legacy `repositories.json` catalogs)
 
-`flynn0/catalog` currently publishes `https://flynn0.github.io/catalog/repositories.json` with:
+`flynn0/catalog` now serves as the first linked account implementing Catalog API v1 (`/api/v1/catalog.json`, `/api/v1/contributions.json`, and `/api/v1/status.json`) while keeping legacy `repositories.json` for backwards compatibility.
+
+For any future account migrating from a `repositories.json` format like:
 
 ```json
 {

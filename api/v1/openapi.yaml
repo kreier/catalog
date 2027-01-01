@@ -759,6 +759,62 @@ components:
           type: ["integer", "null"]
           minimum: 0
 
+    AccountRepositorySummary:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - full_name
+        - html_url
+        - created_at
+        - size_kb
+        - commit_count
+        - stars
+        - archived
+        - fork
+        - has_pages
+      description: Compact public repository entry embedded in accounts.json for expandable account listings.
+      properties:
+        name:
+          type: string
+          minLength: 1
+        full_name:
+          type: string
+          minLength: 3
+        html_url:
+          type: string
+          format: uri
+        description:
+          type: ["string", "null"]
+        created_at:
+          $ref: "#/components/schemas/UtcTimestamp"
+        pushed_at:
+          $ref: "#/components/schemas/NullableUtcTimestamp"
+        size_kb:
+          type: integer
+          minimum: 0
+        commit_count:
+          type: integer
+          minimum: 0
+        stars:
+          type: integer
+          minimum: 0
+        primary_language:
+          type: ["string", "null"]
+        archived:
+          type: boolean
+        fork:
+          type: boolean
+        has_pages:
+          type: boolean
+        site_url:
+          type: ["string", "null"]
+          format: uri
+        version:
+          type: ["string", "null"]
+        license:
+          type: ["string", "null"]
+
     AggregatedAccountEntry:
       type: object
       additionalProperties: false
@@ -789,6 +845,12 @@ components:
           format: uri
         created_at:
           $ref: "#/components/schemas/NullableUtcTimestamp"
+        active_since:
+          type: ["string", "null"]
+          format: date
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          description: Date (`YYYY-MM-DD`) when the GitHub account was created / became active.
+          examples: ["2018-10-07", "2026-10-03"]
         catalog_repo:
           type: ["string", "null"]
           examples: ["kreier/catalog", "flynn0/catalog"]
@@ -840,6 +902,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LanguageSummary"
+        repositories:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRepositorySummary"
+          description: Public repositories owned by this account for collapsible multi-account listings.
 
     AccountsOverviewResponse:
       type: object

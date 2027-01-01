@@ -142,6 +142,45 @@
     .badge-ok { background: var(--badge-ok-bg); color: var(--badge-ok-fg); }
     .badge-warn { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
     .badge-muted { background: var(--badge-muted-bg); color: var(--badge-muted-fg); }
+    .expand-btn {
+      font: inherit;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .expand-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .expand-icon { display: inline-block; transition: transform 0.15s ease; }
+    .expand-btn[aria-expanded="true"] .expand-icon { transform: rotate(90deg); }
+    .repo-drawer td {
+      background: var(--bg);
+      padding: 0.75rem 1rem 1rem;
+      white-space: normal;
+    }
+    .repo-drawer table {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      font-size: 0.84rem;
+    }
+    .repo-drawer th, .repo-drawer td { padding: 0.45rem 0.7rem; white-space: nowrap; }
+    .btn-small {
+      font: inherit;
+      font-size: 0.82rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn-small:hover { border-color: var(--accent); color: var(--accent); }
     .api-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -199,19 +238,23 @@
 
     <section aria-labelledby="accounts-heading">
       <h2 id="accounts-heading">Linked accounts overview</h2>
-      <p class="status-line" id="accounts-status">Loading multi-account overview…</p>
+      <div class="controls">
+        <p class="status-line" id="accounts-status" style="margin: 0; flex: 1 1 240px;">Loading multi-account overview…</p>
+        <button type="button" class="btn-small" id="accounts-expand-all">Expand all</button>
+        <button type="button" class="btn-small" id="accounts-collapse-all">Collapse all</button>
+      </div>
       <div class="table-scroll">
         <table>
           <thead>
             <tr>
               <th scope="col">Account</th>
               <th scope="col">Data source</th>
+              <th scope="col">Active since</th>
               <th scope="col" class="num">Public repos</th>
               <th scope="col" class="num">Commits</th>
               <th scope="col" class="num">Size</th>
               <th scope="col" class="num">Contributions</th>
               <th scope="col">Latest push</th>
-              <th scope="col">Noreply email</th>
             </tr>
           </thead>
           <tbody id="accounts-body"></tbody>
@@ -493,6 +536,118 @@
         document.querySelector("#contrib-status").textContent = "Contribution breakdown unavailable.";
       });
 
+    function setDrawerExpanded(btn, drawer, expanded) {
+      btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+      drawer.hidden = !expanded;
+    }
+
+    function buildAccountRepoDrawer(account, colSpan) {
+      const drawer = document.createElement("tr");
+      drawer.className = "repo-drawer";
+      drawer.hidden = true;
+      drawer.id = `account-repos-${account.login}`;
+
+      const td = document.createElement("td");
+      td.colSpan = colSpan;
+      const repos = account.repositories || [];
+      if (!repos.length) {
+        const empty = document.createElement("p");
+        empty.className = "status-line";
+        empty.style.margin = "0";
+        empty.textContent = "No public repositories available.";
+        td.append(empty);
+        drawer.append(td);
+        return drawer;
+      }
+
+      const wrap = document.createElement("div");
+      wrap.className = "table-scroll";
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      for (const [label, isNum] of [
+        ["Repository", false],
+        ["Created", false],
+        ["Commits", true],
+        ["Size", true],
+        ["Language", false],
+        ["Version", false],
+        ["License", false],
+        ["Latest push", false],
+        ["Pages", false],
+      ]) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        if (isNum) th.className = "num";
+        th.textContent = label;
+        headRow.append(th);
+      }
+      thead.append(headRow);
+      table.append(thead);
+
+      const tbody = document.createElement("tbody");
+      for (const r of repos) {
+        const rtr = document.createElement("tr");
+
+        const nameTd = document.createElement("td");
+        const rLink = document.createElement("a");
+        rLink.href = r.html_url;
+        rLink.textContent = r.name;
+        nameTd.append(rLink);
+        if (r.archived) nameTd.append(makeBadge("archived", "warn"));
+        if (r.fork) nameTd.append(makeBadge("fork", "muted"));
+        rtr.append(nameTd);
+
+        const createdTd = document.createElement("td");
+        createdTd.textContent = fmtDate(r.created_at);
+        rtr.append(createdTd);
+
+        const commitsTd = document.createElement("td");
+        commitsTd.className = "num";
+        commitsTd.textContent = fmtInt(r.commit_count);
+        rtr.append(commitsTd);
+
+        const sizeTd = document.createElement("td");
+        sizeTd.className = "num";
+        sizeTd.textContent = fmtSizeKb(r.size_kb);
+        rtr.append(sizeTd);
+
+        const langTd = document.createElement("td");
+        langTd.textContent = r.primary_language || "—";
+        rtr.append(langTd);
+
+        const verTd = document.createElement("td");
+        verTd.textContent = r.version || "—";
+        rtr.append(verTd);
+
+        const licTd = document.createElement("td");
+        licTd.textContent = r.license || "—";
+        rtr.append(licTd);
+
+        const pushTd = document.createElement("td");
+        pushTd.textContent = fmtDate(r.pushed_at);
+        rtr.append(pushTd);
+
+        const pagesTd = document.createElement("td");
+        if (r.site_url) {
+          const pLink = document.createElement("a");
+          pLink.href = r.site_url;
+          pLink.textContent = "site";
+          pagesTd.append(pLink);
+        } else {
+          pagesTd.textContent = "—";
+        }
+        rtr.append(pagesTd);
+
+        tbody.append(rtr);
+      }
+      table.append(tbody);
+      wrap.append(table);
+      td.append(wrap);
+      drawer.append(td);
+      return drawer;
+    }
+
     fetch("api/v1/accounts.json")
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then((data) => {
@@ -502,14 +657,35 @@
         document.querySelector("#kpi-accounts-sub").textContent =
           `${fmtInt(s.accounts_with_catalog_api_v1)} v1 · ${fmtInt(s.accounts_with_legacy_catalog)} legacy · ${fmtInt(s.accounts_fallback_github_api)} api fallback`;
         document.querySelector("#accounts-status").textContent =
-          `${fmtInt(s.total_public_repositories)} public repos and ${fmtInt(s.total_commits_default_branch)} default-branch commits across ${fmtInt(s.total_accounts)} accounts.`;
+          `${fmtInt(s.total_public_repositories)} public repos and ${fmtInt(s.total_commits_default_branch)} default-branch commits across ${fmtInt(s.total_accounts)} accounts. Click an account to expand its repositories.`;
 
         const tbody = document.querySelector("#accounts-body");
         tbody.replaceChildren();
+        const drawers = [];
         for (const a of accounts) {
           const tr = document.createElement("tr");
+          const drawer = buildAccountRepoDrawer(a, 8);
 
           const accTd = document.createElement("td");
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.className = "expand-btn";
+          toggleBtn.setAttribute("aria-expanded", "false");
+          toggleBtn.setAttribute("aria-controls", drawer.id);
+          toggleBtn.title = `Toggle repositories for ${a.login}`;
+          const chevron = document.createElement("span");
+          chevron.className = "expand-icon";
+          chevron.setAttribute("aria-hidden", "true");
+          chevron.textContent = "▸";
+          const countSpan = document.createElement("span");
+          countSpan.textContent = String((a.repositories || []).length);
+          toggleBtn.append(chevron, countSpan);
+          toggleBtn.addEventListener("click", () => {
+            const expanded = toggleBtn.getAttribute("aria-expanded") === "true";
+            setDrawerExpanded(toggleBtn, drawer, !expanded);
+          });
+          accTd.append(toggleBtn, " ");
+
           const accLink = document.createElement("a");
           accLink.href = a.html_url;
           accLink.textContent = a.login;
@@ -535,6 +711,15 @@
           }
           tr.append(srcTd);
 
+          const activeTd = document.createElement("td");
+          const activeDate = a.active_since || fmtDate(a.created_at);
+          const timeEl = document.createElement("time");
+          timeEl.dateTime = a.created_at || activeDate;
+          timeEl.title = a.created_at || activeDate;
+          timeEl.textContent = activeDate || "—";
+          activeTd.append(timeEl);
+          tr.append(activeTd);
+
           const reposTd = document.createElement("td");
           reposTd.className = "num";
           reposTd.textContent = fmtInt(a.public_repositories);
@@ -559,18 +744,16 @@
           pushTd.textContent = fmtDate(a.latest_push_at);
           tr.append(pushTd);
 
-          const emailTd = document.createElement("td");
-          if (a.noreply_email) {
-            const code = document.createElement("code");
-            code.textContent = a.noreply_email;
-            emailTd.append(code);
-          } else {
-            emailTd.textContent = "—";
-          }
-          tr.append(emailTd);
-
-          tbody.append(tr);
+          drawers.push([toggleBtn, drawer]);
+          tbody.append(tr, drawer);
         }
+
+        document.querySelector("#accounts-expand-all").onclick = () => {
+          for (const [btn, dr] of drawers) setDrawerExpanded(btn, dr, true);
+        };
+        document.querySelector("#accounts-collapse-all").onclick = () => {
+          for (const [btn, dr] of drawers) setDrawerExpanded(btn, dr, false);
+        };
       })
       .catch(() => {
         document.querySelector("#accounts-status").textContent = "Accounts overview could not be loaded.";
