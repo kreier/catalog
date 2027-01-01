@@ -1,34 +1,51 @@
-name: Contributions page
+name: Catalog and contributions page
 
 on:
+  push:
+    branches:
+      - main
   schedule:
-    - cron: "17 6 * * 1"
+    # Monthly at 04:27 UTC on the 1st (after sibling catalogs such as flynn0 at 03:14 UTC).
+    - cron: "27 4 1 * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
+
+      - name: Build Catalog API v1 JSON payloads
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          python3 scripts/build_catalog.py --owner kreier --output-dir _site
 
       - name: Generate all-years contribution calendar
-        uses: lowlighter/metrics@latest
+        uses: lowlighter/metrics@v3.34
         with:
-          token: ${{ secrets.METRICS_TOKEN }}
+          token: ${{ secrets.METRICS_TOKEN || secrets.GITHUB_TOKEN }}
           user: kreier
           filename: contributions-all-years.svg
           output_action: none
@@ -37,9 +54,9 @@ jobs:
           plugin_calendar_limit: 0
 
       - name: Generate isometric commit calendar
-        uses: lowlighter/metrics@latest
+        uses: lowlighter/metrics@v3.34
         with:
-          token: ${{ secrets.METRICS_TOKEN }}
+          token: ${{ secrets.METRICS_TOKEN || secrets.GITHUB_TOKEN }}
           user: kreier
           filename: isometric-commit-calendar.svg
           output_action: none
@@ -47,18 +64,33 @@ jobs:
           plugin_isocalendar: yes
           plugin_isocalendar_duration: full-year
 
-      - name: Assemble Pages site
+      - name: Add rendered SVGs to site
         run: |
-          mkdir -p _site
           cp /metrics_renders/contributions-all-years.svg _site/
           cp /metrics_renders/isometric-commit-calendar.svg _site/
-          cp index.html _site/
+
+      - name: Export OpenAPI 3.1.0 spec
+        run: |
+          python3 -m venv .venv-validate
+          .venv-validate/bin/pip install --quiet pyyaml jsonschema
+          .venv-validate/bin/python scripts/validate_api.py --spec-only --export-spec --site-dir _site
+
+      - name: Generate /api/v1/status.json (kreier/status-api)
+        uses: kreier/status-api/.github/actions/generate-status@main
+        with:
+          site_dir: ./_site
+          build_type: static
+          source_path: .
+
+      - name: Validate generated API payloads against OpenAPI 3.1.0
+        run: |
+          .venv-validate/bin/python scripts/validate_api.py --site-dir _site
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

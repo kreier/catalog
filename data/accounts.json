@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "hub_account": "kreier",
+  "api_spec": "https://kreier.github.io/catalog/api/v1/openapi.yaml",
+  "schedule": {
+    "cadence": "monthly",
+    "cron": "27 4 1 * *"
+  },
+  "accounts": [
+    {
+      "login": "kreier",
+      "id": 43933271,
+      "display_name": "Matthias Kreier",
+      "noreply_email": "43933271+kreier@users.noreply.github.com",
+      "role": "primary",
+      "catalog_repo": "kreier/catalog",
+      "catalog_url": "https://kreier.github.io/catalog/",
+      "api_url": "https://kreier.github.io/catalog/api/v1/catalog.json",
+      "contributions_api_url": "https://kreier.github.io/catalog/api/v1/contributions.json"
+    },
+    {
+      "login": "ais-vn",
+      "id": 58090211,
+      "display_name": "ais-vn",
+      "noreply_email": "58090211+ais-vn@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "aisvn-data",
+      "id": 65865481,
+      "display_name": "aisvn-data",
+      "noreply_email": "65865481+aisvn-data@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "ssisbit",
+      "id": 96434905,
+      "display_name": "ssisbit",
+      "noreply_email": "96434905+ssisbit@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "timeline24",
+      "id": 165241940,
+      "display_name": "Timeline 2024",
+      "noreply_email": "165241940+timeline24@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "timeline25",
+      "id": 201283003,
+      "display_name": "Timeline 2025",
+      "noreply_email": "201283003+timeline25@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "hviovn",
+      "id": 260225744,
+      "display_name": "hviovn",
+      "noreply_email": "260225744+hviovn@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "offspring26",
+      "id": 325986001,
+      "display_name": "The Promised Offspring",
+      "noreply_email": "325986001+offspring26@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "aikenf",
+      "id": 336871902,
+      "display_name": "aikenf",
+      "noreply_email": "336871902+aikenf@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "flynn0",
+      "id": 337196645,
+      "display_name": "Flynn Rider",
+      "noreply_email": "337196645+flynn0@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": "flynn0/catalog",
+      "catalog_url": "https://flynn0.github.io/catalog/",
+      "api_url": "https://flynn0.github.io/catalog/api/v1/catalog.json",
+      "contributions_api_url": "https://flynn0.github.io/catalog/api/v1/contributions.json",
+      "legacy_api_url": "https://flynn0.github.io/catalog/repositories.json"
+    },
+    {
+      "login": "baotrivn",
+      "id": 341826137,
+      "display_name": "baotrivn",
+      "noreply_email": "341826137+baotrivn@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "freetranslate",
+      "id": 352239754,
+      "display_name": "freetranslate",
+      "noreply_email": "352239754+freetranslate@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    },
+    {
+      "login": "kreiersync",
+      "id": 371171274,
+      "display_name": "kreiersync",
+      "noreply_email": "371171274+kreiersync@users.noreply.github.com",
+      "role": "linked",
+      "catalog_repo": null,
+      "catalog_url": null,
+      "api_url": null,
+      "contributions_api_url": null
+    }
+  ]
+}
