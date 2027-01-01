@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.1] - 2027-01-01
+
+### Added
+
+- Added a **`By LOC` / `By KB`** toggle to the **Most-used languages (@kreier)** card (matching `kreier/status-api`).
+- Expanded `top_languages` and `top_languages_including_forks` collection from top 10 to top 25 in `scripts/build_catalog.py` and displayed up to **15 languages + Other** in a compact legend grid.
+
+### Fixed
+
+- Added `{ cache: "no-cache" }` to all `fetch("api/v1/...")` requests in `index.html` so browsers revalidate ETags immediately after deploys instead of mixing new HTML with stale cached JSON.
+
 ## [1.1.0] - 2027-01-01
 
 ### Added

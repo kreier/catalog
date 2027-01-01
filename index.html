@@ -106,12 +106,16 @@
     .card img { display: block; width: 100%; height: auto; }
     .donut-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
     .donut-svg { width: 168px; height: 168px; flex: 0 0 auto; }
-    .legend { list-style: none; margin: 0; padding: 0; flex: 1 1 180px; display: flex; flex-direction: column; gap: 0.32rem; font-size: 0.86rem; }
-    .legend li { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; font-variant-numeric: tabular-nums; }
+    .legend { list-style: none; margin: 0; padding: 0; flex: 1 1 200px; display: flex; flex-direction: column; gap: 0.28rem; font-size: 0.84rem; }
+    .card-wide { grid-column: 1 / -1; }
+    .legend-compact { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); column-gap: 1.25rem; row-gap: 0.3rem; font-size: 0.82rem; }
+    .lang-toggles { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+    .legend li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-variant-numeric: tabular-nums; min-width: 0; }
     .legend-left { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; }
     .swatch { width: 0.7rem; height: 0.7rem; border-radius: 0.2rem; flex: 0 0 auto; }
     .legend-val { color: var(--muted); white-space: nowrap; }
     .stacked-svg, .trend-svg { display: block; width: 100%; height: auto; }
+    .stacked-svg { max-height: 250px; }
     .chart-legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.82rem; color: var(--muted); margin-top: 0.45rem; }
     .chart-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
     .year-bars { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.5rem; }
@@ -219,7 +223,7 @@
     <div class="header-top">
       <div class="title-group">
         <h1>GitHub Catalog</h1>
-        <a class="version-badge" id="version-badge" href="https://github.com/kreier/catalog/releases" title="View release notes">v1.1.0</a>
+        <a class="version-badge" id="version-badge" href="https://github.com/kreier/catalog/releases" title="View release notes">v1.1.1</a>
       </div>
       <div class="segmented" role="group" aria-label="Color theme">
         <button type="button" data-theme-choice="auto" aria-pressed="true" title="Follow system theme">Auto</button>
@@ -243,19 +247,25 @@
     <section aria-labelledby="visuals-heading">
       <h2 id="visuals-heading">Portfolio visuals</h2>
       <div class="grid-2">
-        <article class="card">
+        <article class="card card-wide">
           <div class="card-head">
             <h3>Most-used languages (@kreier)</h3>
-            <div class="segmented" role="group" aria-label="Language scope">
-              <button type="button" id="lang-mode-original" aria-pressed="true">Original only</button>
-              <button type="button" id="lang-mode-all" aria-pressed="false">All public</button>
+            <div class="lang-toggles">
+              <div class="segmented" role="group" aria-label="Language metric">
+                <button type="button" id="lang-metric-loc" aria-pressed="true">By LOC</button>
+                <button type="button" id="lang-metric-kb" aria-pressed="false">By KB</button>
+              </div>
+              <div class="segmented" role="group" aria-label="Language scope">
+                <button type="button" id="lang-mode-original" aria-pressed="true">Original only</button>
+                <button type="button" id="lang-mode-all" aria-pressed="false">All public</button>
+              </div>
             </div>
           </div>
           <p class="status-line" id="lang-status" style="margin-bottom: 0.6rem;">Loading languages…</p>
           <div class="donut-layout" id="lang-chart"></div>
         </article>
 
-        <article class="card">
+        <article class="card card-wide">
           <div class="card-head">
             <h3>Contributions across all accounts</h3>
             <span class="status-line" id="stacked-status" style="margin: 0;">Loading…</span>
@@ -417,7 +427,8 @@
     const SVG_NS = "http://www.w3.org/2000/svg";
     const PALETTE = [
       "#2f81f7", "#3fb950", "#d29922", "#a371f7", "#f78166",
-      "#39c5cf", "#db61a2", "#e3b341", "#79c0ff", "#8b949e",
+      "#39c5cf", "#db61a2", "#e3b341", "#79c0ff", "#56d364",
+      "#ff7b72", "#d2a8ff", "#ffa657", "#a5d6ff", "#8b949e",
     ];
     const LANG_COLORS = {
       Python: "#3572A5",
@@ -427,13 +438,27 @@
       JavaScript: "#f1e05a",
       HTML: "#e34c26",
       CSS: "#563d7c",
+      SCSS: "#c6538c",
+      Shell: "#89e051",
+      Batch: "#C1F12E",
+      PowerShell: "#012456",
       Arduino: "#00979D",
       "Jupyter Notebook": "#DA5B0B",
       TeX: "#3D6117",
       Assembly: "#6E4C13",
       Makefile: "#427819",
+      CMake: "#DA3434",
       Go: "#00ADD8",
       Rust: "#dea584",
+      Java: "#b07219",
+      PHP: "#4F5D95",
+      SQL: "#e38c00",
+      Lua: "#000080",
+      Vue: "#41b883",
+      Svelte: "#ff3e00",
+      Astro: "#ff5a03",
+      Dart: "#00B4AB",
+      R: "#198CE7",
     };
 
     const fmtInt = (n) => (typeof n === "number" ? n.toLocaleString() : "—");
@@ -467,7 +492,7 @@
       return span;
     }
 
-    function renderDonut(container, segments, centerLabel, centerSub) {
+    function renderDonut(container, segments, centerLabel, centerSub, legendClass = "") {
       container.replaceChildren();
       const total = segments.reduce((sum, s) => sum + s.value, 0);
       if (total <= 0) {
@@ -508,7 +533,7 @@
       }, centerSub));
 
       const ul = document.createElement("ul");
-      ul.className = "legend";
+      ul.className = legendClass ? `legend ${legendClass}` : "legend";
       for (const seg of segments) {
         if (seg.value <= 0) continue;
         const li = document.createElement("li");
@@ -615,43 +640,83 @@
 
     let catalogData = null;
     let langMode = "original";
+    let langMetric = "loc";
     let kreierRepos = [];
     let allAccountRepos = [];
     let repoScope = "kreier";
 
+    function fmtMetricShort(val, metric) {
+      if (metric === "kb") {
+        const kb = val / 1024;
+        return kb < 1024 ? `${kb.toFixed(0)} KB` : `${(kb / 1024).toFixed(1)} MB`;
+      }
+      return val >= 1000 ? `${(val / 1000).toFixed(1)}k` : String(val);
+    }
+
     function renderLanguages() {
       if (!catalogData) return;
       const s = catalogData.summary || {};
-      const list = (langMode === "original" ? s.top_languages : s.top_languages_including_forks) || s.top_languages || [];
+      const rawList = (langMode === "original" ? s.top_languages : s.top_languages_including_forks) || s.top_languages || [];
       const excl = s.language_excluded_forks_count || 0;
       const statusEl = document.querySelector("#lang-status");
       statusEl.textContent = langMode === "original"
-        ? `Excluding ${excl} forked/excluded repositories (e.g. external C bundles).`
-        : "Including all public repositories and forks.";
+        ? `By ${langMetric === "loc" ? "LOC" : "KB"} · excluding ${excl} forked/excluded repositories.`
+        : `By ${langMetric === "loc" ? "LOC" : "KB"} · including all public repositories and forks.`;
 
-      const top = list.slice(0, 7);
-      const restPct = Math.max(0, 100 - top.reduce((sum, l) => sum + (l.percent || 0), 0));
-      const segments = top.map((l, idx) => ({
-        label: l.name,
-        value: l.bytes || l.repository_count || 0,
-        color: LANG_COLORS[l.name] || PALETTE[idx % PALETTE.length],
-        detail: l.percent != null ? `${l.percent.toFixed(1)}% (${l.repository_count})` : `${l.repository_count} repos`,
-      }));
-      if (restPct >= 0.5 && top.some((l) => l.percent != null)) {
-        const topBytes = top.reduce((sum, l) => sum + (l.bytes || 0), 0);
-        const totalEst = topBytes > 0 ? (topBytes / ((100 - restPct) / 100)) : 0;
-        segments.push({
-          label: "Other",
-          value: Math.max(0, totalEst - topBytes),
-          color: "#8b949e",
-          detail: `${restPct.toFixed(1)}%`,
-        });
+      const sorted = [...rawList].sort((a, b) => {
+        const av = langMetric === "loc" ? (a.loc || 0) : (a.bytes || 0);
+        const bv = langMetric === "loc" ? (b.loc || 0) : (b.bytes || 0);
+        if (bv !== av) return bv - av;
+        return (b.repository_count || 0) - (a.repository_count || 0);
+      });
+
+      const MAX_LANGS = 15;
+      const top = sorted.slice(0, MAX_LANGS);
+      const rest = sorted.slice(MAX_LANGS);
+      const metricVal = (l) => (langMetric === "loc" ? (l.loc || 0) : (l.bytes || 0));
+      const allSum = sorted.reduce((sum, l) => sum + metricVal(l), 0);
+
+      let estGrandTotal = allSum;
+      if (langMetric === "kb") {
+        const ref = sorted.find((l) => l.bytes > 0 && l.percent > 0);
+        if (ref) estGrandTotal = Math.max(allSum, ref.bytes / (ref.percent / 100));
       }
+
+      const segments = top.map((l, idx) => {
+        const v = metricVal(l);
+        const pct = estGrandTotal > 0 ? (v / estGrandTotal) * 100 : (l.percent || 0);
+        return {
+          label: l.name,
+          value: v > 0 ? v : (l.repository_count || 0),
+          color: LANG_COLORS[l.name] || PALETTE[idx % PALETTE.length],
+          detail: v > 0
+            ? `${pct.toFixed(1)}% · ${fmtMetricShort(v, langMetric)}`
+            : `${l.repository_count} repos`,
+        };
+      });
+
+      const topSum = top.reduce((sum, l) => sum + metricVal(l), 0);
+      const otherVal = langMetric === "kb"
+        ? Math.max(0, estGrandTotal - topSum)
+        : rest.reduce((sum, l) => sum + metricVal(l), 0);
+      if (otherVal > 0 && estGrandTotal > 0) {
+        const otherPct = (otherVal / estGrandTotal) * 100;
+        if (otherPct >= 0.1 || rest.length > 0) {
+          segments.push({
+            label: "Other",
+            value: otherVal,
+            color: "#8b949e",
+            detail: `${otherPct.toFixed(1)}% · ${fmtMetricShort(Math.round(otherVal), langMetric)}`,
+          });
+        }
+      }
+
       renderDonut(
         document.querySelector("#lang-chart"),
         segments,
-        langMode === "original" ? "Original" : "All",
-        `${top.length} top langs`
+        langMetric === "loc" ? "LOC" : "KB",
+        `${top.length}${rest.length ? "+" : ""} langs`,
+        "legend-compact"
       );
     }
 
@@ -888,7 +953,9 @@
       return drawer;
     }
 
-    fetch("api/v1/catalog.json")
+    const fetchOpts = { cache: "no-cache" };
+
+    fetch("api/v1/catalog.json", fetchOpts)
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then((data) => {
         catalogData = data;
@@ -909,7 +976,7 @@
         document.querySelector("#lang-status").textContent = "Language breakdown unavailable.";
       });
 
-    fetch("api/v1/contributions.json")
+    fetch("api/v1/contributions.json", fetchOpts)
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then((data) => {
         const t = data.totals || {};
@@ -951,7 +1018,7 @@
         document.querySelector("#contrib-status").textContent = "Contribution breakdown unavailable.";
       });
 
-    fetch("api/v1/accounts.json")
+    fetch("api/v1/accounts.json", fetchOpts)
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then((data) => {
         const s = data.summary || {};
@@ -1113,7 +1180,7 @@
         document.querySelector("#accounts-status").textContent = "Accounts overview could not be loaded.";
       });
 
-    fetch("api/v1/history.json")
+    fetch("api/v1/history.json", fetchOpts)
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then((data) => renderHistoryTrend(document.querySelector("#history-trend"), data.snapshots || []))
       .catch(() => {
@@ -1123,6 +1190,19 @@
         p.textContent = "Monthly trend activates after the first v1.1.0 snapshot.";
         document.querySelector("#history-trend").replaceChildren(p);
       });
+
+    document.querySelector("#lang-metric-loc").addEventListener("click", (e) => {
+      langMetric = "loc";
+      e.currentTarget.setAttribute("aria-pressed", "true");
+      document.querySelector("#lang-metric-kb").setAttribute("aria-pressed", "false");
+      renderLanguages();
+    });
+    document.querySelector("#lang-metric-kb").addEventListener("click", (e) => {
+      langMetric = "kb";
+      e.currentTarget.setAttribute("aria-pressed", "true");
+      document.querySelector("#lang-metric-loc").setAttribute("aria-pressed", "false");
+      renderLanguages();
+    });
 
     document.querySelector("#lang-mode-original").addEventListener("click", (e) => {
       langMode = "original";
@@ -1180,7 +1260,7 @@
       btn.addEventListener("click", () => applyTheme(btn.dataset.themeChoice));
     }
 
-    fetch("api/v1/status.json")
+    fetch("api/v1/status.json", fetchOpts)
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then((data) => {
         if (data && data.version) {

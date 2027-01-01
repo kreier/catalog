@@ -805,13 +805,13 @@ def build_primary_catalog(
         ),
         "top_languages": compute_top_languages(
             catalog_repos,
-            limit=10,
+            limit=25,
             exclude_forks=True,
             excluded_names=excluded_lang_names,
         ),
         "top_languages_including_forks": compute_top_languages(
             catalog_repos,
-            limit=10,
+            limit=25,
             exclude_forks=False,
         ),
         "language_excluded_forks_count": language_excluded_count,
