@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0] - Unreleased
+
+### Added
+
+- Automatically excluded forked repositories (such as `jetson_nano_overclock` and `MeshCommander`) and optional `data/language_excludes.txt` entries from `summary.top_languages`, while retaining `summary.top_languages_including_forks` and `summary.language_excluded_forks_count`.
+- Added `/api/v1/history.json` (`HistoryResponse`) to track monthly ecosystem growth snapshots.
+- Added combined multi-account yearly contribution rollup (`contributions_by_year`), per-account `yearly_contributions`, `endpoints` compliance status, `version_coverage`, and optional `status_url` / `languages` fields on `AccountRepositorySummary`.
+- Added inline SVG visualizations to `index.html`: Languages donut/bars with **Original only / All public** toggle, stacked multi-account contributions bar chart, catalog adoption & version coverage donuts, and monthly growth trend card.
+- Added `@kreier` / `All accounts` scope toggle to search and sort all repositories across every monitored account, plus endpoint compliance badges in the linked accounts table.
+- Added stdlib unit tests in `tests/test_build_catalog.py` and ran them in CI.
+
+### Changed
+
+- Parallelized linked-account collection in `scripts/build_catalog.py` (`ThreadPoolExecutor(max_workers=4)`).
+- Pinned `kreier/status-api/.github/actions/generate-status` to an immutable commit SHA and added `paths-ignore` for docs-only commits.
+- Updated `api/v1/openapi.yaml` `info.version` to `1.1.0` (all additions remain backwards-compatible under `/api/v1/`).
+
 ## [1.0.1] - 2027-01-01
 
 ### Fixed

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Repository catalog, all-years GitHub contribution history, linked accounts overview, and OpenAPI 3.1 static API for kreier.">
+  <meta name="description" content="Repository catalog, all-years GitHub contribution history, linked accounts overview, visuals, and OpenAPI 3.1 static API for kreier.">
   <title>GitHub Catalog — kreier</title>
   <style>
     :root {
@@ -17,6 +17,7 @@
       --accent: light-dark(#1558a6, #58a6ff);
       --bar-bg: light-dark(#e8edf5, #21262d);
       --bar-fill: light-dark(#1f6feb, #2f81f7);
+      --linked-fill: light-dark(#1a7f37, #3fb950);
       --badge-ok-bg: light-dark(#dafbe1, #12261e);
       --badge-ok-fg: light-dark(#1a7f37, #3fb950);
       --badge-warn-bg: light-dark(#fff8c5, #2d2208);
@@ -26,11 +27,7 @@
       font: 15px/1.55 system-ui, -apple-system, sans-serif;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-    }
+    body { margin: 0; background: var(--bg); color: var(--text); }
     main, header, footer {
       max-width: 1320px;
       margin: 0 auto;
@@ -40,7 +37,7 @@
     header { padding-top: 2rem; padding-bottom: 1rem; }
     h1 { margin: 0 0 0.25rem; font-size: 1.9rem; line-height: 1.2; }
     h2 { margin: 0 0 0.75rem; font-size: 1.25rem; line-height: 1.3; }
-    h3 { margin: 0 0 0.75rem; font-size: 1rem; line-height: 1.3; }
+    h3 { margin: 0; font-size: 1rem; line-height: 1.3; }
     .subtitle { margin: 0; color: var(--muted); }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
@@ -53,7 +50,7 @@
     }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 0.9rem;
       margin-top: 1.25rem;
     }
@@ -62,18 +59,33 @@
       border: 1px solid var(--border);
       border-radius: 0.75rem;
       padding: 1rem 1.15rem;
+      min-width: 0;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
     }
     .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
     .kpi-value { font-size: 1.65rem; font-weight: 700; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
     .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.15rem; }
     section { margin-top: 2.25rem; }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-    }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
     .card img { display: block; width: 100%; height: auto; }
-    .year-bars { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; }
+    .donut-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+    .donut-svg { width: 168px; height: 168px; flex: 0 0 auto; }
+    .legend { list-style: none; margin: 0; padding: 0; flex: 1 1 180px; display: flex; flex-direction: column; gap: 0.32rem; font-size: 0.86rem; }
+    .legend li { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; font-variant-numeric: tabular-nums; }
+    .legend-left { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .swatch { width: 0.7rem; height: 0.7rem; border-radius: 0.2rem; flex: 0 0 auto; }
+    .legend-val { color: var(--muted); white-space: nowrap; }
+    .stacked-svg, .trend-svg { display: block; width: 100%; height: auto; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.82rem; color: var(--muted); margin-top: 0.45rem; }
+    .chart-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .year-bars { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.5rem; }
     .year-row {
       display: grid;
       grid-template-columns: 3.5rem 1fr 9.5rem;
@@ -82,26 +94,11 @@
       font-variant-numeric: tabular-nums;
       font-size: 0.9rem;
     }
-    .bar-track {
-      height: 0.85rem;
-      background: var(--bar-bg);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      background: var(--bar-fill);
-      border-radius: 999px;
-    }
+    .bar-track { height: 0.85rem; background: var(--bar-bg); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--bar-fill); border-radius: 999px; }
     .year-meta { text-align: right; color: var(--muted); white-space: nowrap; }
     .year-meta strong { color: var(--text); }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-      align-items: center;
-      margin-bottom: 0.75rem;
-    }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; margin-bottom: 0.75rem; }
     .controls input[type="search"], .controls select {
       font: inherit;
       padding: 0.45rem 0.7rem;
@@ -111,34 +108,33 @@
       color: var(--text);
     }
     .controls input[type="search"] { min-width: 240px; flex: 1 1 240px; max-width: 420px; }
-    .status-line { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
-    .table-scroll {
-      overflow-x: auto;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 0.75rem;
+    .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--card); }
+    .segmented button {
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 0.3rem 0.65rem;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
     }
+    .segmented button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+    .status-line { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
+    .table-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 0.75rem; }
     table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; }
     th, td { padding: 0.65rem 0.85rem; border-top: 1px solid var(--row-border); white-space: nowrap; }
-    thead th {
-      border-top: none;
-      color: var(--muted);
-      font-size: 0.8rem;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }
-    th.sortable { cursor: pointer; user-select: none; }
-    th.sortable:hover { color: var(--text); }
+    thead th { border-top: none; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     .badge {
       display: inline-block;
       padding: 0.1rem 0.45rem;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 600;
-      margin-left: 0.3rem;
+      margin-left: 0.25rem;
       vertical-align: middle;
     }
+    .badge:first-child { margin-left: 0; }
     .badge-ok { background: var(--badge-ok-bg); color: var(--badge-ok-fg); }
     .badge-warn { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
     .badge-muted { background: var(--badge-muted-bg); color: var(--badge-muted-fg); }
@@ -158,17 +154,8 @@
     .expand-btn:hover { border-color: var(--accent); color: var(--accent); }
     .expand-icon { display: inline-block; transition: transform 0.15s ease; }
     .expand-btn[aria-expanded="true"] .expand-icon { transform: rotate(90deg); }
-    .repo-drawer td {
-      background: var(--bg);
-      padding: 0.75rem 1rem 1rem;
-      white-space: normal;
-    }
-    .repo-drawer table {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      font-size: 0.84rem;
-    }
+    .repo-drawer td { background: var(--bg); padding: 0.75rem 1rem 1rem; white-space: normal; }
+    .repo-drawer table { background: var(--card); border: 1px solid var(--border); border-radius: 0.5rem; font-size: 0.84rem; }
     .repo-drawer th, .repo-drawer td { padding: 0.45rem 0.7rem; white-space: nowrap; }
     .btn-small {
       font: inherit;
@@ -181,12 +168,9 @@
       cursor: pointer;
     }
     .btn-small:hover { border-color: var(--accent); color: var(--accent); }
-    .api-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 0.85rem;
-    }
+    .api-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.85rem; }
     .api-item p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.88rem; }
+    .hidden { display: none; }
     footer {
       margin-top: 2.5rem;
       padding-top: 1.25rem;
@@ -195,7 +179,7 @@
       color: var(--muted);
       font-size: 0.88rem;
     }
-    @media (max-width: 820px) {
+    @media (max-width: 860px) {
       .grid-2 { grid-template-columns: 1fr; }
       .year-row { grid-template-columns: 3rem 1fr 7.5rem; font-size: 0.82rem; }
     }
@@ -205,33 +189,73 @@
   <header>
     <h1>GitHub Catalog</h1>
     <p class="subtitle">
-      Repositories, all-years contribution history, and linked accounts for
+      Repositories, all-years contribution history, portfolio visuals, and linked accounts for
       <a href="https://github.com/kreier">@kreier</a> — refreshed monthly via GitHub Actions.
     </p>
-    <div class="kpi-grid" id="kpi-grid">
-      <div class="card"><div class="kpi-label">Public repos</div><div class="kpi-value" id="kpi-repos">—</div><div class="kpi-sub" id="kpi-repos-sub">Loading…</div></div>
+    <div class="kpi-grid">
+      <div class="card"><div class="kpi-label">Public repos (@kreier)</div><div class="kpi-value" id="kpi-repos">—</div><div class="kpi-sub" id="kpi-repos-sub">Loading…</div></div>
       <div class="card"><div class="kpi-label">Default-branch commits</div><div class="kpi-value" id="kpi-commits">—</div><div class="kpi-sub" id="kpi-commits-sub">Across public repos</div></div>
       <div class="card"><div class="kpi-label">All-years contributions</div><div class="kpi-value" id="kpi-contrib">—</div><div class="kpi-sub" id="kpi-contrib-sub">GraphQL calendar</div></div>
-      <div class="card"><div class="kpi-label">Linked accounts</div><div class="kpi-value" id="kpi-accounts">—</div><div class="kpi-sub" id="kpi-accounts-sub">Catalog API rollout</div></div>
+      <div class="card"><div class="kpi-label">Monitored ecosystem</div><div class="kpi-value" id="kpi-accounts">—</div><div class="kpi-sub" id="kpi-accounts-sub">Catalog API v1 rollout</div></div>
     </div>
   </header>
 
   <main>
-    <section aria-labelledby="contributions-heading">
-      <h2 id="contributions-heading">Contributions</h2>
+    <section aria-labelledby="visuals-heading">
+      <h2 id="visuals-heading">Portfolio visuals</h2>
       <div class="grid-2">
         <article class="card">
-          <h3>Isometric commit calendar (full year)</h3>
+          <div class="card-head">
+            <h3>Most-used languages (@kreier)</h3>
+            <div class="segmented" role="group" aria-label="Language scope">
+              <button type="button" id="lang-mode-original" aria-pressed="true">Original only</button>
+              <button type="button" id="lang-mode-all" aria-pressed="false">All public</button>
+            </div>
+          </div>
+          <p class="status-line" id="lang-status" style="margin-bottom: 0.6rem;">Loading languages…</p>
+          <div class="donut-layout" id="lang-chart"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Contributions across all accounts</h3>
+            <span class="status-line" id="stacked-status" style="margin: 0;">Loading…</span>
+          </div>
+          <div id="stacked-chart"></div>
+          <div class="chart-legend">
+            <span><i class="swatch" style="background: var(--bar-fill);"></i>@kreier</span>
+            <span><i class="swatch" style="background: var(--linked-fill);"></i>Linked accounts</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h3>Catalog API v1 adoption</h3></div>
+          <div class="donut-layout" id="adoption-chart"><p class="status-line">Loading…</p></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h3>Release / tag coverage &amp; monthly history</h3></div>
+          <div class="donut-layout" id="version-chart"><p class="status-line">Loading…</p></div>
+          <div id="history-trend" style="margin-top: 0.9rem;"></div>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="contributions-heading">
+      <h2 id="contributions-heading">Contributions (@kreier)</h2>
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head"><h3>Isometric commit calendar (full year)</h3></div>
           <img src="isometric-commit-calendar.svg" alt="Isometric view of the recent full-year GitHub commit calendar">
         </article>
         <article class="card">
-          <h3>All-years contribution breakdown</h3>
+          <div class="card-head"><h3>All-years contribution breakdown</h3></div>
           <p class="status-line" id="contrib-status">Loading contribution history…</p>
           <div class="year-bars" id="year-bars"></div>
         </article>
       </div>
       <article class="card" style="margin-top: 1rem;">
-        <h3>All-years contribution calendar</h3>
+        <div class="card-head"><h3>All-years contribution calendar</h3></div>
         <img src="contributions-all-years.svg" alt="GitHub contribution calendar for every year since the account was created">
       </article>
     </section>
@@ -248,9 +272,10 @@
           <thead>
             <tr>
               <th scope="col">Account</th>
-              <th scope="col">Data source</th>
+              <th scope="col">Endpoints</th>
               <th scope="col">Active since</th>
               <th scope="col" class="num">Public repos</th>
+              <th scope="col" class="num">Versioned</th>
               <th scope="col" class="num">Commits</th>
               <th scope="col" class="num">Size</th>
               <th scope="col" class="num">Contributions</th>
@@ -263,19 +288,26 @@
     </section>
 
     <section aria-labelledby="repositories-heading">
-      <h2 id="repositories-heading">Public repositories (@kreier)</h2>
+      <div class="card-head" style="margin-bottom: 0.75rem;">
+        <h2 id="repositories-heading" style="margin: 0;">Repositories</h2>
+        <div class="segmented" role="group" aria-label="Repository scope">
+          <button type="button" id="repo-scope-kreier" aria-pressed="true">@kreier only</button>
+          <button type="button" id="repo-scope-all" aria-pressed="false">All accounts</button>
+        </div>
+      </div>
       <div class="controls">
-        <input type="search" id="repo-search" placeholder="Filter by repository, language, license, topic…">
+        <input type="search" id="repo-search" placeholder="Filter by repository, account, language, license, topic…">
         <select id="repo-filter" aria-label="Filter repositories">
           <option value="all">All public</option>
           <option value="original">Original (non-fork)</option>
           <option value="pages">Pages enabled</option>
+          <option value="versioned">Has release/tag</option>
           <option value="fork">Forks</option>
           <option value="archived">Archived</option>
         </select>
         <select id="repo-sort" aria-label="Sort repositories">
-          <option value="created_at:desc">Newest first</option>
           <option value="pushed_at:desc">Recently pushed</option>
+          <option value="created_at:desc">Newest first</option>
           <option value="commit_count:desc">Most commits</option>
           <option value="size_kb:desc">Largest size</option>
           <option value="stars:desc">Most stars</option>
@@ -287,6 +319,7 @@
         <table>
           <thead>
             <tr>
+              <th scope="col" id="repo-col-account" class="hidden">Account</th>
               <th scope="col">Repository</th>
               <th scope="col">Created</th>
               <th scope="col" class="num">Commits</th>
@@ -308,11 +341,11 @@
         <article class="card api-item">
           <a href="api/v1/openapi.yaml"><code>/api/v1/openapi.yaml</code></a> ·
           <a href="api/v1/openapi.json"><code>json</code></a>
-          <p>Canonical OpenAPI 3.1.0 specification that future <code>&lt;account&gt;/catalog</code> repositories can reference.</p>
+          <p>Canonical OpenAPI 3.1.0 specification that future <code>&lt;account&gt;/catalog</code> repositories reference.</p>
         </article>
         <article class="card api-item">
           <a href="api/v1/catalog.json"><code>/api/v1/catalog.json</code></a>
-          <p>Required per-account repository inventory enriched with <code>kreier/status-api</code> data.</p>
+          <p>Repository inventory enriched with <code>kreier/status-api</code> data and fork-excluded <code>top_languages</code>.</p>
         </article>
         <article class="card api-item">
           <a href="api/v1/contributions.json"><code>/api/v1/contributions.json</code></a>
@@ -320,11 +353,15 @@
         </article>
         <article class="card api-item">
           <a href="api/v1/accounts.json"><code>/api/v1/accounts.json</code></a>
-          <p>Monthly rollup across all configured accounts (native v1, legacy, or GitHub API fallback).</p>
+          <p>Multi-account rollup with compliance status, combined yearly contributions, and repository lists.</p>
+        </article>
+        <article class="card api-item">
+          <a href="api/v1/history.json"><code>/api/v1/history.json</code></a>
+          <p>Monthly historical snapshots tracking repository, commit, and contribution growth.</p>
         </article>
         <article class="card api-item">
           <a href="api/v1/status.json"><code>/api/v1/status.json</code></a>
-          <p>Static build metadata compatible with <a href="https://kreier.github.io/status-api/">kreier/status-api</a> v1.</p>
+          <p>Static build metadata generated by <a href="https://kreier.github.io/status-api/">kreier/status-api</a> v1.</p>
         </article>
       </div>
     </section>
@@ -338,6 +375,28 @@
   </footer>
 
   <script>
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const PALETTE = [
+      "#2f81f7", "#3fb950", "#d29922", "#a371f7", "#f78166",
+      "#39c5cf", "#db61a2", "#e3b341", "#79c0ff", "#8b949e",
+    ];
+    const LANG_COLORS = {
+      Python: "#3572A5",
+      C: "#555555",
+      "C++": "#f34b7d",
+      TypeScript: "#3178c6",
+      JavaScript: "#f1e05a",
+      HTML: "#e34c26",
+      CSS: "#563d7c",
+      Arduino: "#00979D",
+      "Jupyter Notebook": "#DA5B0B",
+      TeX: "#3D6117",
+      Assembly: "#6E4C13",
+      Makefile: "#427819",
+      Go: "#00ADD8",
+      Rust: "#dea584",
+    };
+
     const fmtInt = (n) => (typeof n === "number" ? n.toLocaleString() : "—");
     const fmtSizeKb = (kb) => {
       if (typeof kb !== "number") return "—";
@@ -354,35 +413,228 @@
       return `${days}d ago`;
     };
 
-    function makeBadge(text, kind) {
+    function svgEl(tag, attrs = {}, textContent = null) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      if (textContent !== null) el.textContent = textContent;
+      return el;
+    }
+
+    function makeBadge(text, kind, title = "") {
       const span = document.createElement("span");
       span.className = `badge badge-${kind}`;
       span.textContent = text;
+      if (title) span.title = title;
       return span;
     }
 
-    function sourceBadge(mode) {
-      if (mode === "catalog_api_v1") return makeBadge("catalog v1", "ok");
-      if (mode === "legacy_repositories_json") return makeBadge("legacy json", "warn");
-      if (mode === "github_api") return makeBadge("github api", "muted");
-      return makeBadge("unavailable", "warn");
+    function renderDonut(container, segments, centerLabel, centerSub) {
+      container.replaceChildren();
+      const total = segments.reduce((sum, s) => sum + s.value, 0);
+      if (total <= 0) {
+        const p = document.createElement("p");
+        p.className = "status-line";
+        p.textContent = "No data available.";
+        container.append(p);
+        return;
+      }
+
+      const r = 64;
+      const circ = 2 * Math.PI * r;
+      const svg = svgEl("svg", { viewBox: "0 0 168 168", class: "donut-svg", role: "img", "aria-label": centerLabel });
+      svg.append(svgEl("circle", { cx: 84, cy: 84, r, fill: "none", stroke: "var(--bar-bg)", "stroke-width": 22 }));
+
+      let offset = 0;
+      for (const seg of segments) {
+        if (seg.value <= 0) continue;
+        const frac = seg.value / total;
+        const len = frac * circ;
+        const arc = svgEl("circle", {
+          cx: 84, cy: 84, r, fill: "none", stroke: seg.color, "stroke-width": 22,
+          "stroke-dasharray": `${len.toFixed(2)} ${circ.toFixed(2)}`,
+          "stroke-dashoffset": `${(-offset).toFixed(2)}`,
+          transform: "rotate(-90 84 84)",
+        });
+        arc.append(svgEl("title", {}, `${seg.label}: ${seg.detail || `${(frac * 100).toFixed(1)}%`}`));
+        svg.append(arc);
+        offset += len;
+      }
+
+      svg.append(svgEl("text", {
+        x: 84, y: 80, "text-anchor": "middle", fill: "var(--text)",
+        "font-size": 22, "font-weight": 700,
+      }, centerLabel));
+      svg.append(svgEl("text", {
+        x: 84, y: 100, "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
+      }, centerSub));
+
+      const ul = document.createElement("ul");
+      ul.className = "legend";
+      for (const seg of segments) {
+        if (seg.value <= 0) continue;
+        const li = document.createElement("li");
+        const left = document.createElement("span");
+        left.className = "legend-left";
+        const sw = document.createElement("i");
+        sw.className = "swatch";
+        sw.style.background = seg.color;
+        left.append(sw, document.createTextNode(seg.label));
+        const val = document.createElement("span");
+        val.className = "legend-val";
+        val.textContent = seg.detail || fmtInt(seg.value);
+        li.append(left, val);
+        ul.append(li);
+      }
+      container.append(svg, ul);
     }
 
-    let allRepos = [];
+    function renderStackedContributions(container, rows) {
+      container.replaceChildren();
+      if (!rows || !rows.length) {
+        container.textContent = "Combined yearly contributions unavailable.";
+        return;
+      }
+      const w = 560, h = 210, padL = 44, padR = 12, padT = 16, padB = 28;
+      const innerW = w - padL - padR;
+      const innerH = h - padT - padB;
+      const maxVal = Math.max(1, ...rows.map((r) => r.total_contributions));
+      const slot = innerW / rows.length;
+      const barW = Math.min(34, slot * 0.68);
+
+      const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, class: "stacked-svg", role: "img", "aria-label": "Stacked yearly contributions across all accounts" });
+
+      for (let i = 0; i <= 4; i++) {
+        const val = Math.round((maxVal * i) / 4);
+        const y = padT + innerH - (innerH * i) / 4;
+        svg.append(svgEl("line", { x1: padL, y1: y, x2: w - padR, y2: y, stroke: "var(--row-border)", "stroke-width": 1 }));
+        svg.append(svgEl("text", { x: padL - 6, y: y + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 10 }, val.toLocaleString()));
+      }
+
+      rows.forEach((row, idx) => {
+        const x = padL + idx * slot + (slot - barW) / 2;
+        const pH = (row.primary_contributions / maxVal) * innerH;
+        const lH = (row.linked_contributions / maxVal) * innerH;
+        const g = svgEl("g");
+        g.append(svgEl("title", {}, `${row.year}: ${row.total_contributions.toLocaleString()} total (${row.primary_contributions.toLocaleString()} @kreier, ${row.linked_contributions.toLocaleString()} linked, ${row.active_accounts} active account(s))`));
+        if (pH > 0) {
+          g.append(svgEl("rect", {
+            x: x.toFixed(1), y: (padT + innerH - pH).toFixed(1),
+            width: barW.toFixed(1), height: pH.toFixed(1),
+            fill: "var(--bar-fill)", rx: 2,
+          }));
+        }
+        if (lH > 0) {
+          g.append(svgEl("rect", {
+            x: x.toFixed(1), y: (padT + innerH - pH - lH).toFixed(1),
+            width: barW.toFixed(1), height: lH.toFixed(1),
+            fill: "var(--linked-fill)", rx: 2,
+          }));
+        }
+        svg.append(g);
+        svg.append(svgEl("text", {
+          x: (x + barW / 2).toFixed(1), y: h - 10,
+          "text-anchor": "middle", fill: "var(--muted)", "font-size": 10,
+        }, String(row.year)));
+      });
+      container.append(svg);
+    }
+
+    function renderHistoryTrend(container, snapshots) {
+      container.replaceChildren();
+      if (!snapshots || !snapshots.length) return;
+      const latest = snapshots[snapshots.length - 1];
+      if (snapshots.length < 2) {
+        const p = document.createElement("p");
+        p.className = "status-line";
+        p.style.margin = "0";
+        p.textContent = `Baseline snapshot recorded for ${latest.month} (${fmtInt(latest.total_public_repositories)} repos, ${fmtInt(latest.total_commits_default_branch)} commits). Trend line activates after 2+ monthly snapshots.`;
+        container.append(p);
+        return;
+      }
+      const w = 520, h = 92, padL = 36, padR = 14, padT = 12, padB = 20;
+      const vals = snapshots.map((s) => s.total_public_repositories);
+      const minV = Math.min(...vals);
+      const maxV = Math.max(minV + 1, ...vals);
+      const xStep = (w - padL - padR) / (snapshots.length - 1);
+      const pts = snapshots.map((s, i) => [
+        padL + i * xStep,
+        padT + (h - padT - padB) * (1 - (s.total_public_repositories - minV) / (maxV - minV)),
+      ]);
+      const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, class: "trend-svg", role: "img", "aria-label": "Monthly public repository growth trend" });
+      svg.append(svgEl("polyline", {
+        fill: "none", stroke: "var(--accent)", "stroke-width": 2.2,
+        points: pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "),
+      }));
+      snapshots.forEach((s, i) => {
+        const c = svgEl("circle", { cx: pts[i][0].toFixed(1), cy: pts[i][1].toFixed(1), r: 3.5, fill: "var(--accent)" });
+        c.append(svgEl("title", {}, `${s.month}: ${s.total_public_repositories} repos, ${s.total_commits_default_branch} commits`));
+        svg.append(c);
+        svg.append(svgEl("text", { x: pts[i][0].toFixed(1), y: h - 4, "text-anchor": "middle", fill: "var(--muted)", "font-size": 9 }, s.month));
+      });
+      container.append(svg);
+    }
+
+    let catalogData = null;
+    let langMode = "original";
+    let kreierRepos = [];
+    let allAccountRepos = [];
+    let repoScope = "kreier";
+
+    function renderLanguages() {
+      if (!catalogData) return;
+      const s = catalogData.summary || {};
+      const list = (langMode === "original" ? s.top_languages : s.top_languages_including_forks) || s.top_languages || [];
+      const excl = s.language_excluded_forks_count || 0;
+      const statusEl = document.querySelector("#lang-status");
+      statusEl.textContent = langMode === "original"
+        ? `Excluding ${excl} forked/excluded repositories (e.g. external C bundles).`
+        : "Including all public repositories and forks.";
+
+      const top = list.slice(0, 7);
+      const restPct = Math.max(0, 100 - top.reduce((sum, l) => sum + (l.percent || 0), 0));
+      const segments = top.map((l, idx) => ({
+        label: l.name,
+        value: l.bytes || l.repository_count || 0,
+        color: LANG_COLORS[l.name] || PALETTE[idx % PALETTE.length],
+        detail: l.percent != null ? `${l.percent.toFixed(1)}% (${l.repository_count})` : `${l.repository_count} repos`,
+      }));
+      if (restPct >= 0.5 && top.some((l) => l.percent != null)) {
+        const topBytes = top.reduce((sum, l) => sum + (l.bytes || 0), 0);
+        const totalEst = topBytes > 0 ? (topBytes / ((100 - restPct) / 100)) : 0;
+        segments.push({
+          label: "Other",
+          value: Math.max(0, totalEst - topBytes),
+          color: "#8b949e",
+          detail: `${restPct.toFixed(1)}%`,
+        });
+      }
+      renderDonut(
+        document.querySelector("#lang-chart"),
+        segments,
+        langMode === "original" ? "Original" : "All",
+        `${top.length} top langs`
+      );
+    }
 
     function renderRepos() {
+      const source = repoScope === "all" ? allAccountRepos : kreierRepos;
+      const showAccount = repoScope === "all";
+      document.querySelector("#repo-col-account").classList.toggle("hidden", !showAccount);
+
       const query = document.querySelector("#repo-search").value.trim().toLowerCase();
       const filter = document.querySelector("#repo-filter").value;
       const [sortKey, sortDir] = document.querySelector("#repo-sort").value.split(":");
       const dir = sortDir === "asc" ? 1 : -1;
 
-      const filtered = allRepos.filter((r) => {
+      const filtered = source.filter((r) => {
         if (filter === "original" && r.fork) return false;
         if (filter === "fork" && !r.fork) return false;
         if (filter === "pages" && !r.has_pages) return false;
+        if (filter === "versioned" && !r.version) return false;
         if (filter === "archived" && !r.archived) return false;
         if (!query) return true;
         const haystack = [
+          r._account || "",
           r.name,
           r.description || "",
           r.primary_language || "",
@@ -408,6 +660,12 @@
       tbody.replaceChildren();
       for (const r of filtered) {
         const tr = document.createElement("tr");
+
+        if (showAccount) {
+          const accTd = document.createElement("td");
+          accTd.textContent = r._account || "";
+          tr.append(accTd);
+        }
 
         const nameTd = document.createElement("td");
         const link = document.createElement("a");
@@ -469,72 +727,8 @@
         tbody.append(tr);
       }
       document.querySelector("#repo-status").textContent =
-        `Showing ${filtered.length} of ${allRepos.length} public repositories.`;
+        `Showing ${filtered.length} of ${source.length} public repositories (${showAccount ? "all 13 accounts" : "@kreier"}).`;
     }
-
-    fetch("api/v1/catalog.json")
-      .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-      .then((data) => {
-        allRepos = data.repositories || [];
-        const s = data.summary || {};
-        document.querySelector("#kpi-repos").textContent = fmtInt(s.public_repositories);
-        document.querySelector("#kpi-repos-sub").textContent =
-          `${fmtInt(s.pages_enabled_repositories)} Pages · ${fmtInt(s.archived_repositories)} archived · ${fmtInt(s.fork_repositories)} forks`;
-        document.querySelector("#kpi-commits").textContent = fmtInt(s.total_commits_default_branch);
-        document.querySelector("#kpi-commits-sub").textContent = `${fmtSizeKb(s.total_size_kb)} total repo size`;
-        document.querySelector("#footer-updated").textContent =
-          ` Last generated ${fmtDate(data.generated_at)} (${data.generated_at}).`;
-        renderRepos();
-      })
-      .catch(() => {
-        document.querySelector("#repo-status").textContent = "Repository catalog could not be loaded.";
-      });
-
-    fetch("api/v1/contributions.json")
-      .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-      .then((data) => {
-        const t = data.totals || {};
-        const dr = data.date_range || {};
-        document.querySelector("#kpi-contrib").textContent = fmtInt(t.total_contributions);
-        document.querySelector("#kpi-contrib-sub").textContent =
-          `${dr.from_year}–${dr.to_year} · longest streak ${fmtInt(t.longest_streak_days)}d`;
-        const scopeNote = data.has_restricted_contributions
-          ? "Includes restricted/private contributions."
-          : "Public contributions only (set METRICS_TOKEN to include private).";
-        document.querySelector("#contrib-status").textContent =
-          `${fmtInt(t.active_days)} active days · current streak ${fmtInt(t.current_streak_days)}d · ${scopeNote}`;
-
-        const years = [...(data.years || [])].sort((a, b) => b.year - a.year);
-        const maxVal = Math.max(1, ...years.map((y) => y.total_contributions));
-        const container = document.querySelector("#year-bars");
-        container.replaceChildren();
-        for (const y of years) {
-          const row = document.createElement("div");
-          row.className = "year-row";
-
-          const yrLabel = document.createElement("span");
-          yrLabel.textContent = String(y.year);
-
-          const track = document.createElement("div");
-          track.className = "bar-track";
-          const fill = document.createElement("div");
-          fill.className = "bar-fill";
-          fill.style.width = `${Math.max(y.total_contributions > 0 ? 2 : 0, (y.total_contributions / maxVal) * 100)}%`;
-          track.append(fill);
-
-          const meta = document.createElement("span");
-          meta.className = "year-meta";
-          const strong = document.createElement("strong");
-          strong.textContent = fmtInt(y.total_contributions);
-          meta.append(strong, ` (${y.active_days}d)`);
-
-          row.append(yrLabel, track, meta);
-          container.append(row);
-        }
-      })
-      .catch(() => {
-        document.querySelector("#contrib-status").textContent = "Contribution breakdown unavailable.";
-      });
 
     function setDrawerExpanded(btn, drawer, expanded) {
       btn.setAttribute("aria-expanded", expanded ? "true" : "false");
@@ -574,7 +768,7 @@
         ["Version", false],
         ["License", false],
         ["Latest push", false],
-        ["Pages", false],
+        ["Site / Status", false],
       ]) {
         const th = document.createElement("th");
         th.scope = "col";
@@ -613,7 +807,9 @@
         rtr.append(sizeTd);
 
         const langTd = document.createElement("td");
-        langTd.textContent = r.primary_language || "—";
+        langTd.textContent = (r.languages && r.languages.length)
+          ? r.languages.slice(0, 3).map((l) => l.name).join(", ")
+          : (r.primary_language || "—");
         rtr.append(langTd);
 
         const verTd = document.createElement("td");
@@ -628,16 +824,21 @@
         pushTd.textContent = fmtDate(r.pushed_at);
         rtr.append(pushTd);
 
-        const pagesTd = document.createElement("td");
-        if (r.site_url) {
+        const siteTd = document.createElement("td");
+        if (r.status_url) {
+          const sLink = document.createElement("a");
+          sLink.href = r.status_url;
+          sLink.textContent = "status";
+          siteTd.append(sLink);
+        } else if (r.site_url) {
           const pLink = document.createElement("a");
           pLink.href = r.site_url;
           pLink.textContent = "site";
-          pagesTd.append(pLink);
+          siteTd.append(pLink);
         } else {
-          pagesTd.textContent = "—";
+          siteTd.textContent = "—";
         }
-        rtr.append(pagesTd);
+        rtr.append(siteTd);
 
         tbody.append(rtr);
       }
@@ -648,23 +849,119 @@
       return drawer;
     }
 
+    fetch("api/v1/catalog.json")
+      .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then((data) => {
+        catalogData = data;
+        kreierRepos = (data.repositories || []).map((r) => ({ ...r, _account: data.account.login }));
+        const s = data.summary || {};
+        document.querySelector("#kpi-repos").textContent = fmtInt(s.public_repositories);
+        document.querySelector("#kpi-repos-sub").textContent =
+          `${fmtInt(s.pages_enabled_repositories)} Pages · ${fmtInt(s.archived_repositories)} archived · ${fmtInt(s.fork_repositories)} forks`;
+        document.querySelector("#kpi-commits").textContent = fmtInt(s.total_commits_default_branch);
+        document.querySelector("#kpi-commits-sub").textContent = `${fmtSizeKb(s.total_size_kb)} total repo size`;
+        document.querySelector("#footer-updated").textContent =
+          ` Last generated ${fmtDate(data.generated_at)} (${data.generated_at}).`;
+        renderLanguages();
+        renderRepos();
+      })
+      .catch(() => {
+        document.querySelector("#repo-status").textContent = "Repository catalog could not be loaded.";
+        document.querySelector("#lang-status").textContent = "Language breakdown unavailable.";
+      });
+
+    fetch("api/v1/contributions.json")
+      .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then((data) => {
+        const t = data.totals || {};
+        const dr = data.date_range || {};
+        document.querySelector("#kpi-contrib").textContent = fmtInt(t.total_contributions);
+        document.querySelector("#kpi-contrib-sub").textContent =
+          `${dr.from_year}–${dr.to_year} · longest streak ${fmtInt(t.longest_streak_days)}d`;
+        const scopeNote = data.has_restricted_contributions
+          ? "Includes restricted/private contributions."
+          : "Public contributions only (set METRICS_TOKEN to include private).";
+        document.querySelector("#contrib-status").textContent =
+          `${fmtInt(t.active_days)} active days · current streak ${fmtInt(t.current_streak_days)}d · ${scopeNote}`;
+
+        const years = [...(data.years || [])].sort((a, b) => b.year - a.year);
+        const maxVal = Math.max(1, ...years.map((y) => y.total_contributions));
+        const container = document.querySelector("#year-bars");
+        container.replaceChildren();
+        for (const y of years) {
+          const row = document.createElement("div");
+          row.className = "year-row";
+          const yrLabel = document.createElement("span");
+          yrLabel.textContent = String(y.year);
+          const track = document.createElement("div");
+          track.className = "bar-track";
+          const fill = document.createElement("div");
+          fill.className = "bar-fill";
+          fill.style.width = `${Math.max(y.total_contributions > 0 ? 2 : 0, (y.total_contributions / maxVal) * 100)}%`;
+          track.append(fill);
+          const meta = document.createElement("span");
+          meta.className = "year-meta";
+          const strong = document.createElement("strong");
+          strong.textContent = fmtInt(y.total_contributions);
+          meta.append(strong, ` (${y.active_days}d)`);
+          row.append(yrLabel, track, meta);
+          container.append(row);
+        }
+      })
+      .catch(() => {
+        document.querySelector("#contrib-status").textContent = "Contribution breakdown unavailable.";
+      });
+
     fetch("api/v1/accounts.json")
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then((data) => {
         const s = data.summary || {};
         const accounts = data.accounts || [];
-        document.querySelector("#kpi-accounts").textContent = fmtInt(s.total_accounts);
+        allAccountRepos = accounts.flatMap((a) =>
+          (a.repositories || []).map((r) => ({ ...r, _account: a.login }))
+        );
+
+        document.querySelector("#kpi-accounts").textContent = `${fmtInt(s.total_accounts)} accts`;
         document.querySelector("#kpi-accounts-sub").textContent =
-          `${fmtInt(s.accounts_with_catalog_api_v1)} v1 · ${fmtInt(s.accounts_with_legacy_catalog)} legacy · ${fmtInt(s.accounts_fallback_github_api)} api fallback`;
+          `${fmtInt(s.accounts_with_catalog_api_v1)} v1 · ${fmtInt(s.total_public_repositories)} repos · ${fmtInt(s.total_contributions_all_years)} contrib`;
         document.querySelector("#accounts-status").textContent =
           `${fmtInt(s.total_public_repositories)} public repos and ${fmtInt(s.total_commits_default_branch)} default-branch commits across ${fmtInt(s.total_accounts)} accounts. Click an account to expand its repositories.`;
+
+        renderDonut(
+          document.querySelector("#adoption-chart"),
+          [
+            { label: "Catalog API v1", value: s.accounts_with_catalog_api_v1 || 0, color: "#3fb950", detail: `${s.accounts_with_catalog_api_v1 || 0} accounts` },
+            { label: "Legacy JSON", value: s.accounts_with_legacy_catalog || 0, color: "#d29922", detail: `${s.accounts_with_legacy_catalog || 0} accounts` },
+            { label: "GitHub API fallback", value: s.accounts_fallback_github_api || 0, color: "#8b949e", detail: `${s.accounts_fallback_github_api || 0} accounts` },
+            { label: "Unavailable", value: s.accounts_unavailable || 0, color: "#f85149", detail: `${s.accounts_unavailable || 0} accounts` },
+          ],
+          `${s.accounts_with_catalog_api_v1 || 0}/${s.total_accounts || 0}`,
+          "on v1 API"
+        );
+
+        const totalWithVer = allAccountRepos.filter((r) => r.version).length;
+        const totalWithoutVer = Math.max(0, allAccountRepos.length - totalWithVer);
+        renderDonut(
+          document.querySelector("#version-chart"),
+          [
+            { label: "Versioned (release/tag)", value: totalWithVer, color: "#2f81f7", detail: `${totalWithVer} repos` },
+            { label: "No release/tag", value: totalWithoutVer, color: "#8b949e", detail: `${totalWithoutVer} repos` },
+          ],
+          `${Math.round((totalWithVer / Math.max(1, allAccountRepos.length)) * 100)}%`,
+          "tagged"
+        );
+
+        const combined = data.contributions_by_year || [];
+        document.querySelector("#stacked-status").textContent =
+          `${fmtInt(s.total_contributions_all_years)} total`;
+        renderStackedContributions(document.querySelector("#stacked-chart"), combined);
 
         const tbody = document.querySelector("#accounts-body");
         tbody.replaceChildren();
         const drawers = [];
         for (const a of accounts) {
           const tr = document.createElement("tr");
-          const drawer = buildAccountRepoDrawer(a, 8);
+          const drawer = buildAccountRepoDrawer(a, 9);
 
           const accTd = document.createElement("td");
           const toggleBtn = document.createElement("button");
@@ -700,16 +997,23 @@
           }
           tr.append(accTd);
 
-          const srcTd = document.createElement("td");
-          if (a.api_url) {
-            const aLink = document.createElement("a");
-            aLink.href = a.api_url;
-            aLink.append(sourceBadge(a.source_mode));
-            srcTd.append(aLink);
+          const epTd = document.createElement("td");
+          const eps = a.endpoints || {
+            catalog_json: a.source_mode === "catalog_api_v1",
+            contributions_json: Boolean(a.contributions_api_url),
+            status_json: false,
+          };
+          if (a.source_mode === "catalog_api_v1") {
+            const catLink = document.createElement("a");
+            catLink.href = a.api_url || "#";
+            catLink.append(makeBadge("cat", eps.catalog_json ? "ok" : "muted", "catalog.json"));
+            epTd.append(catLink);
+            epTd.append(makeBadge("con", eps.contributions_json ? "ok" : "muted", "contributions.json"));
+            epTd.append(makeBadge("sts", eps.status_json ? "ok" : "muted", "status.json"));
           } else {
-            srcTd.append(sourceBadge(a.source_mode));
+            epTd.append(makeBadge(a.source_mode === "github_api" ? "github api" : a.source_mode, "muted"));
           }
-          tr.append(srcTd);
+          tr.append(epTd);
 
           const activeTd = document.createElement("td");
           const activeDate = a.active_since || fmtDate(a.created_at);
@@ -724,6 +1028,15 @@
           reposTd.className = "num";
           reposTd.textContent = fmtInt(a.public_repositories);
           tr.append(reposTd);
+
+          const verTd = document.createElement("td");
+          verTd.className = "num";
+          const vc = a.version_coverage || {
+            repositories_with_version: (a.repositories || []).filter((r) => r.version).length,
+            total_repositories: (a.repositories || []).length,
+          };
+          verTd.textContent = `${vc.repositories_with_version}/${vc.total_repositories}`;
+          tr.append(verTd);
 
           const commitsTd = document.createElement("td");
           commitsTd.className = "num";
@@ -754,10 +1067,49 @@
         document.querySelector("#accounts-collapse-all").onclick = () => {
           for (const [btn, dr] of drawers) setDrawerExpanded(btn, dr, false);
         };
+
+        if (repoScope === "all") renderRepos();
       })
       .catch(() => {
         document.querySelector("#accounts-status").textContent = "Accounts overview could not be loaded.";
       });
+
+    fetch("api/v1/history.json")
+      .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then((data) => renderHistoryTrend(document.querySelector("#history-trend"), data.snapshots || []))
+      .catch(() => {
+        const p = document.createElement("p");
+        p.className = "status-line";
+        p.style.margin = "0";
+        p.textContent = "Monthly trend activates after the first v1.1.0 snapshot.";
+        document.querySelector("#history-trend").replaceChildren(p);
+      });
+
+    document.querySelector("#lang-mode-original").addEventListener("click", (e) => {
+      langMode = "original";
+      e.currentTarget.setAttribute("aria-pressed", "true");
+      document.querySelector("#lang-mode-all").setAttribute("aria-pressed", "false");
+      renderLanguages();
+    });
+    document.querySelector("#lang-mode-all").addEventListener("click", (e) => {
+      langMode = "all";
+      e.currentTarget.setAttribute("aria-pressed", "true");
+      document.querySelector("#lang-mode-original").setAttribute("aria-pressed", "false");
+      renderLanguages();
+    });
+
+    document.querySelector("#repo-scope-kreier").addEventListener("click", (e) => {
+      repoScope = "kreier";
+      e.currentTarget.setAttribute("aria-pressed", "true");
+      document.querySelector("#repo-scope-all").setAttribute("aria-pressed", "false");
+      renderRepos();
+    });
+    document.querySelector("#repo-scope-all").addEventListener("click", (e) => {
+      repoScope = "all";
+      e.currentTarget.setAttribute("aria-pressed", "true");
+      document.querySelector("#repo-scope-kreier").setAttribute("aria-pressed", "false");
+      renderRepos();
+    });
 
     document.querySelector("#repo-search").addEventListener("input", renderRepos);
     document.querySelector("#repo-filter").addEventListener("change", renderRepos);

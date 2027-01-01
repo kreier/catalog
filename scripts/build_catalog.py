@@ -32,7 +32,8 @@ GITHUB_API = "https://api.github.com"
 GITHUB_GRAPHQL = "https://api.github.com/graphql"
 API_SPEC_URL = "https://kreier.github.io/catalog/api/v1/openapi.yaml"
 DEFAULT_STATUS_CACHE_URL = "https://kreier.github.io/status-api/data/status_cache.json"
-USER_AGENT = "kreier-catalog-builder/1.0"
+DEFAULT_HISTORY_URL = "https://kreier.github.io/catalog/api/v1/history.json"
+USER_AGENT = "kreier-catalog-builder/1.1"
 MAX_WORKERS = 8
 HTTP_TIMEOUT = 20
 RETRY_ATTEMPTS = 3
@@ -247,11 +248,22 @@ def probe_repo_status(login: str, repo_name: str, site_url: str | None = None) -
     return None, None
 
 
-def fetch_status_cache(url: str) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+def load_language_excludes(path: Path = Path("data/language_excludes.txt")) -> set[str]:
+    if not path.is_file():
+        return set()
+    excludes: set[str] = set()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            excludes.add(line.lower())
+    return excludes
+
+
+def fetch_status_cache(url: str) -> tuple[dict[str, dict[str, Any]], set[str], dict[str, Any]]:
     try:
         data, _ = http_request_json(url, accept="application/json", retries=2)
     except Exception as exc:
-        return {}, {
+        return {}, set(), {
             "name": "kreier_status_api",
             "url": url,
             "generated_at": None,
@@ -260,27 +272,41 @@ def fetch_status_cache(url: str) -> tuple[dict[str, dict[str, Any]], dict[str, A
         }
 
     lookup: dict[str, dict[str, Any]] = {}
+    excluded_fork_names: set[str] = set()
     for group in ("repositories", "excluded_forks"):
         for item in data.get(group) or []:
             repo_name = item.get("repo")
             if isinstance(repo_name, str) and repo_name:
                 lookup[repo_name] = item
+                if group == "excluded_forks":
+                    excluded_fork_names.add(repo_name.lower())
 
     meta = {
         "name": "kreier_status_api",
         "url": url,
         "generated_at": normalize_utc_iso(data.get("generated_at")),
         "status": "ok",
-        "note": f"Loaded {len(lookup)} public Pages repository entries.",
+        "note": f"Loaded {len(lookup)} public Pages repository entries ({len(excluded_fork_names)} excluded forks).",
     }
-    return lookup, meta
+    return lookup, excluded_fork_names, meta
 
 
-def compute_top_languages(repos: list[dict[str, Any]], limit: int = 10) -> list[dict[str, Any]]:
+def compute_top_languages(
+    repos: list[dict[str, Any]],
+    limit: int = 10,
+    *,
+    exclude_forks: bool = False,
+    excluded_names: set[str] | None = None,
+) -> list[dict[str, Any]]:
     totals: dict[str, dict[str, int]] = {}
     grand_bytes = 0
+    excl = {n.lower() for n in (excluded_names or set())}
 
     for repo in repos:
+        if exclude_forks and repo.get("fork"):
+            continue
+        if repo.get("name", "").lower() in excl:
+            continue
         repo_langs = repo.get("languages") or []
         seen_names: set[str] = set()
         for lang in repo_langs:
@@ -604,9 +630,11 @@ def build_primary_catalog(
     ]
 
     status_lookup: dict[str, dict[str, Any]] = {}
+    excluded_fork_names: set[str] = set()
     if status_cache_url:
-        status_lookup, status_source = fetch_status_cache(status_cache_url)
+        status_lookup, excluded_fork_names, status_source = fetch_status_cache(status_cache_url)
         sources.append(status_source)
+    excluded_lang_names = excluded_fork_names | load_language_excludes()
 
     # Fetch commit counts in parallel; reuse status-api commit_count for read-only archived repos.
     commit_counts: dict[str, int] = {}
@@ -754,6 +782,12 @@ def build_primary_catalog(
         )
         sources.append(gql_source)
 
+    language_excluded_count = sum(
+        1
+        for r in catalog_repos
+        if r["fork"] or r["name"].lower() in excluded_lang_names
+    )
+
     summary = {
         "public_repositories": len(catalog_repos),
         "archived_repositories": sum(1 for r in catalog_repos if r["archived"]),
@@ -769,7 +803,18 @@ def build_primary_catalog(
             if contributions_payload
             else None
         ),
-        "top_languages": compute_top_languages(catalog_repos, limit=10),
+        "top_languages": compute_top_languages(
+            catalog_repos,
+            limit=10,
+            exclude_forks=True,
+            excluded_names=excluded_lang_names,
+        ),
+        "top_languages_including_forks": compute_top_languages(
+            catalog_repos,
+            limit=10,
+            exclude_forks=False,
+        ),
+        "language_excluded_forks_count": language_excluded_count,
     }
 
     catalog_payload = {
@@ -786,6 +831,7 @@ def build_primary_catalog(
             "status": "api/v1/status.json",
             "contributions": "api/v1/contributions.json" if contributions_payload else None,
             "accounts": "api/v1/accounts.json" if include_accounts_link else None,
+            "history": "api/v1/history.json" if include_accounts_link else None,
             "openapi": "api/v1/openapi.yaml",
         },
         "summary": summary,
@@ -808,8 +854,11 @@ def enrich_account_repos_metadata(
     repos: list[dict[str, Any]],
     rest_token: str | None,
 ) -> None:
-    """Fill missing version fields from per-repo status.json or GitHub releases/tags."""
-    missing_status = [r for r in repos if r.get("has_pages") and not r.get("version")]
+    """Fill missing version/status_url/languages fields from per-repo status.json or GitHub releases/tags."""
+    missing_status = [
+        r for r in repos
+        if r.get("has_pages") and (not r.get("version") or not r.get("status_url") or not r.get("languages"))
+    ]
     if missing_status:
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             futs = {
@@ -819,9 +868,24 @@ def enrich_account_repos_metadata(
             for fut in as_completed(futs):
                 repo_obj = futs[fut]
                 try:
-                    _, st_data = fut.result()
-                    if st_data and st_data.get("version"):
-                        repo_obj["version"] = str(st_data["version"])
+                    status_url, st_data = fut.result()
+                    if st_data:
+                        if status_url and not repo_obj.get("status_url"):
+                            repo_obj["status_url"] = status_url
+                        if st_data.get("version") and not repo_obj.get("version"):
+                            repo_obj["version"] = str(st_data["version"])
+                        if isinstance(st_data.get("languages"), list) and not repo_obj.get("languages"):
+                            repo_obj["languages"] = [
+                                {
+                                    "name": str(l["name"]),
+                                    "loc": int(l.get("loc") or 0),
+                                    "bytes": int(l.get("bytes") or 0),
+                                    "kb": float(l.get("kb") or 0.0),
+                                    "percent": float(l.get("percent") or 0.0),
+                                }
+                                for l in st_data["languages"]
+                                if isinstance(l, dict) and l.get("name")
+                            ]
                 except Exception:
                     pass
 
@@ -843,6 +907,18 @@ def enrich_account_repos_metadata(
 
 
 def summarize_repo_for_accounts(repo: dict[str, Any]) -> dict[str, Any]:
+    raw_langs = repo.get("languages") or []
+    languages = [
+        {
+            "name": str(lang["name"]),
+            "loc": int(lang.get("loc") or 0),
+            "bytes": int(lang.get("bytes") or 0),
+            "kb": float(lang.get("kb") or 0.0),
+            "percent": float(lang.get("percent") or 0.0),
+        }
+        for lang in raw_langs
+        if isinstance(lang, dict) and lang.get("name")
+    ]
     return {
         "name": repo["name"],
         "full_name": repo["full_name"],
@@ -858,8 +934,33 @@ def summarize_repo_for_accounts(repo: dict[str, Any]) -> dict[str, Any]:
         "fork": bool(repo.get("fork")),
         "has_pages": bool(repo.get("has_pages")),
         "site_url": repo.get("site_url"),
+        "status_url": repo.get("status_url"),
         "version": repo.get("version"),
         "license": repo.get("license"),
+        "languages": languages,
+    }
+
+
+def extract_yearly_contributions(contrib_payload: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not contrib_payload or not isinstance(contrib_payload.get("years"), list):
+        return []
+    result: list[dict[str, Any]] = []
+    for yr in contrib_payload["years"]:
+        if isinstance(yr, dict) and isinstance(yr.get("year"), int):
+            result.append(
+                {
+                    "year": yr["year"],
+                    "total_contributions": int(yr.get("total_contributions") or 0),
+                    "active_days": int(yr.get("active_days") or 0),
+                }
+            )
+    return sorted(result, key=lambda item: item["year"])
+
+
+def build_version_coverage(repos: list[dict[str, Any]]) -> dict[str, int]:
+    return {
+        "repositories_with_version": sum(1 for r in repos if r.get("version")),
+        "total_repositories": len(repos),
     }
 
 
@@ -909,6 +1010,16 @@ def fetch_linked_account_summary(
         "last_checked_at": checked_at,
         "error": None,
         "top_languages": [],
+        "yearly_contributions": [],
+        "endpoints": {
+            "catalog_json": False,
+            "contributions_json": False,
+            "status_json": False,
+        },
+        "version_coverage": {
+            "repositories_with_version": 0,
+            "total_repositories": 0,
+        },
         "repositories": [],
     }
     if account_cfg.get("noreply_email"):
@@ -974,9 +1085,11 @@ def fetch_linked_account_summary(
         c_data = probe_json(candidate_contrib)
         if c_data and isinstance(c_data.get("totals"), dict):
             entry["contributions_api_url"] = candidate_contrib
+            entry["endpoints"]["contributions_json"] = True
+            entry["yearly_contributions"] = extract_yearly_contributions(c_data)
             if entry["contributions_all_years"] is None:
                 entry["contributions_all_years"] = int(c_data["totals"].get("total_contributions") or 0)
-        elif entry["contributions_all_years"] is None:
+        elif entry["contributions_all_years"] is None or not entry["yearly_contributions"]:
             contrib_payload, _ = fetch_contributions(
                 login,
                 created_at,
@@ -993,7 +1106,14 @@ def fetch_linked_account_summary(
                 auth_mode,
             )
             if contrib_payload:
-                entry["contributions_all_years"] = contrib_payload["totals"]["total_contributions"]
+                if entry["contributions_all_years"] is None:
+                    entry["contributions_all_years"] = contrib_payload["totals"]["total_contributions"]
+                entry["yearly_contributions"] = extract_yearly_contributions(contrib_payload)
+
+        entry["endpoints"]["catalog_json"] = True
+        cat_status_url, _ = probe_repo_status(login, "catalog", entry["catalog_url"])
+        entry["endpoints"]["status_json"] = bool(cat_status_url)
+        entry["version_coverage"] = build_version_coverage(entry["repositories"])
         return entry
 
     # 2. Check legacy repositories.json (e.g. flynn0/catalog).
@@ -1121,6 +1241,7 @@ def fetch_linked_account_summary(
             entry["total_commits_default_branch"] = commits_sum
         entry["repositories"] = sort_account_repos(summarized_repos)
         enrich_account_repos_metadata(login, entry["repositories"], rest_token)
+        entry["version_coverage"] = build_version_coverage(entry["repositories"])
 
         contrib_payload, _ = fetch_contributions(
             login,
@@ -1139,6 +1260,7 @@ def fetch_linked_account_summary(
         )
         if contrib_payload:
             entry["contributions_all_years"] = contrib_payload["totals"]["total_contributions"]
+            entry["yearly_contributions"] = extract_yearly_contributions(contrib_payload)
         return entry
     except Exception as exc:
         if has_legacy and legacy_data is not None:
@@ -1181,6 +1303,73 @@ def fetch_linked_account_summary(
         return entry
 
 
+def compute_combined_yearly_contributions(
+    accounts: list[dict[str, Any]],
+) -> list[dict[str, int]]:
+    years: dict[int, dict[str, int]] = {}
+    for acc in accounts:
+        is_primary = acc.get("role") == "primary"
+        for item in acc.get("yearly_contributions") or []:
+            yr = int(item["year"])
+            total = int(item.get("total_contributions") or 0)
+            bucket = years.setdefault(
+                yr,
+                {
+                    "year": yr,
+                    "primary_contributions": 0,
+                    "linked_contributions": 0,
+                    "total_contributions": 0,
+                    "active_accounts": 0,
+                },
+            )
+            if is_primary:
+                bucket["primary_contributions"] += total
+            else:
+                bucket["linked_contributions"] += total
+            bucket["total_contributions"] += total
+            if total > 0:
+                bucket["active_accounts"] += 1
+    return [years[y] for y in sorted(years.keys())]
+
+
+def build_history_payload(
+    previous_history: dict[str, Any] | None,
+    catalog_payload: dict[str, Any],
+    accounts_payload: dict[str, Any],
+    generated_at: str | None = None,
+) -> dict[str, Any]:
+    ts = generated_at or utc_now_iso()
+    month = ts[:7]
+    existing_by_month: dict[str, dict[str, Any]] = {}
+    for snap in (previous_history or {}).get("snapshots") or []:
+        if isinstance(snap, dict) and isinstance(snap.get("month"), str):
+            existing_by_month[snap["month"]] = snap
+
+    acc_sum = accounts_payload["summary"]
+    cat_sum = catalog_payload["summary"]
+    existing_by_month[month] = {
+        "month": month,
+        "generated_at": ts,
+        "total_accounts": int(acc_sum["total_accounts"]),
+        "accounts_with_catalog_api_v1": int(acc_sum["accounts_with_catalog_api_v1"]),
+        "total_public_repositories": int(acc_sum["total_public_repositories"]),
+        "total_commits_default_branch": int(acc_sum["total_commits_default_branch"]),
+        "total_size_kb": int(acc_sum["total_size_kb"]),
+        "total_contributions_all_years": acc_sum.get("total_contributions_all_years"),
+        "kreier_public_repositories": int(cat_sum["public_repositories"]),
+        "kreier_commits": int(cat_sum["total_commits_default_branch"]),
+        "kreier_contributions": cat_sum.get("contributions_all_years"),
+    }
+
+    return {
+        "schema_version": 1,
+        "api_spec": API_SPEC_URL,
+        "generated_at": ts,
+        "hub_account": catalog_payload["account"]["login"],
+        "snapshots": [existing_by_month[m] for m in sorted(existing_by_month.keys())],
+    }
+
+
 def build_accounts_overview(
     registry: dict[str, Any],
     primary_catalog: dict[str, Any],
@@ -1190,14 +1379,19 @@ def build_accounts_overview(
     auth_mode: str,
 ) -> dict[str, Any]:
     hub_login = primary_catalog["account"]["login"]
-    results: list[dict[str, Any]] = []
+    configured = registry.get("accounts") or []
+    results_by_login: dict[str, dict[str, Any]] = {}
+    linked_cfgs: list[dict[str, Any]] = []
 
-    for acc in registry.get("accounts") or []:
+    for acc in configured:
         if acc["login"].lower() == hub_login.lower():
             p_acc = primary_catalog["account"]
             p_sum = primary_catalog["summary"]
             p_created = p_acc.get("created_at")
             pushes = [r["pushed_at"] for r in primary_catalog["repositories"] if r.get("pushed_at")]
+            p_repos = sort_account_repos([
+                summarize_repo_for_accounts(r) for r in primary_catalog["repositories"]
+            ])
             primary_entry: dict[str, Any] = {
                 "login": p_acc["login"],
                 "id": p_acc.get("id"),
@@ -1224,16 +1418,39 @@ def build_accounts_overview(
                 "last_checked_at": primary_catalog["generated_at"],
                 "error": None,
                 "top_languages": p_sum.get("top_languages") or [],
-                "repositories": sort_account_repos([
-                    summarize_repo_for_accounts(r) for r in primary_catalog["repositories"]
-                ]),
+                "yearly_contributions": extract_yearly_contributions(primary_contributions),
+                "endpoints": {
+                    "catalog_json": True,
+                    "contributions_json": bool(primary_contributions),
+                    "status_json": True,
+                },
+                "version_coverage": build_version_coverage(p_repos),
+                "repositories": p_repos,
             }
             if p_acc.get("noreply_email") or acc.get("noreply_email"):
                 primary_entry["noreply_email"] = p_acc.get("noreply_email") or acc.get("noreply_email")
-            results.append(primary_entry)
+            results_by_login[acc["login"]] = primary_entry
         else:
-            print(f"Checking linked account: {acc['login']}...", flush=True)
-            results.append(fetch_linked_account_summary(acc, rest_token, graphql_token, auth_mode))
+            linked_cfgs.append(acc)
+
+    if linked_cfgs:
+        print(f"Checking {len(linked_cfgs)} linked accounts in parallel...", flush=True)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futs = {
+                pool.submit(
+                    fetch_linked_account_summary,
+                    acc,
+                    rest_token,
+                    graphql_token,
+                    auth_mode,
+                ): acc["login"]
+                for acc in linked_cfgs
+            }
+            for fut in as_completed(futs):
+                login = futs[fut]
+                results_by_login[login] = fut.result()
+
+    results = [results_by_login[acc["login"]] for acc in configured if acc["login"] in results_by_login]
 
     contrib_values = [a["contributions_all_years"] for a in results if a["contributions_all_years"] is not None]
     summary = {
@@ -1260,6 +1477,7 @@ def build_accounts_overview(
         },
         "summary": summary,
         "accounts": results,
+        "contributions_by_year": compute_combined_yearly_contributions(results),
     }
 
 
@@ -1274,9 +1492,11 @@ def main() -> None:
     parser.add_argument("--output-dir", default="_site", type=Path, help="Built site directory.")
     parser.add_argument("--accounts-file", default="data/accounts.json", type=Path, help="Account registry JSON.")
     parser.add_argument("--status-cache-url", default=DEFAULT_STATUS_CACHE_URL, help="status-api cache URL.")
+    parser.add_argument("--history-url", default=DEFAULT_HISTORY_URL, help="Existing live history.json URL to append.")
     parser.add_argument("--skip-status-cache", action="store_true", help="Skip kreier/status-api enrichment.")
     parser.add_argument("--skip-contributions", action="store_true", help="Skip GraphQL contributions fetch.")
     parser.add_argument("--skip-accounts", action="store_true", help="Skip multi-account overview.")
+    parser.add_argument("--skip-history", action="store_true", help="Skip monthly history snapshot output.")
     args = parser.parse_args()
 
     rest_token, graphql_token, auth_mode = resolve_tokens()
@@ -1343,6 +1563,14 @@ def main() -> None:
             f"{accounts_payload['summary']['total_public_repositories']} public repos total)",
             flush=True,
         )
+        if not args.skip_history:
+            prev_history = probe_json(args.history_url) if args.history_url else None
+            history_payload = build_history_payload(prev_history, catalog_payload, accounts_payload)
+            write_json(api_dir / "history.json", history_payload)
+            print(
+                f"Wrote {api_dir / 'history.json'} ({len(history_payload['snapshots'])} monthly snapshot(s))",
+                flush=True,
+            )
 
 
 if __name__ == "__main__":

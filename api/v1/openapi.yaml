@@ -3,7 +3,7 @@ jsonSchemaDialect: "https://json-schema.org/draft/2020-12/schema"
 
 info:
   title: GitHub Catalog Static API
-  version: "1.0.0"
+  version: "1.1.0"
   summary: Standard static JSON API contract for GitHub Pages repository catalog websites.
   description: |
     OpenAPI 3.1.0 specification defining the static JSON endpoints published by
@@ -55,6 +55,8 @@ tags:
     description: All-years GitHub contribution history and streaks.
   - name: Accounts
     description: Aggregated monthly overview across multiple linked GitHub accounts.
+  - name: History
+    description: Monthly historical rollup snapshots for growth charts.
   - name: Status
     description: Site build metadata compatible with kreier/status-api v1.
   - name: Specification
@@ -117,6 +119,24 @@ paths:
                 $ref: "#/components/schemas/AccountsOverviewResponse"
         "404":
           description: Accounts overview not published by this catalog.
+
+  /api/v1/history.json:
+    get:
+      operationId: getHistory
+      tags: [History]
+      summary: Get monthly historical snapshots (OPTIONAL, hub catalogs)
+      description: |
+        Returns monthly summary snapshots appended on each refresh so hub
+        dashboards can plot repository, commit, and contribution growth over time.
+      responses:
+        "200":
+          description: Monthly snapshot history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryResponse"
+        "404":
+          description: History endpoint not published by this catalog.
 
   /api/v1/status.json:
     get:
@@ -252,6 +272,9 @@ components:
           type: ["string", "null"]
           format: uri-reference
         accounts:
+          type: ["string", "null"]
+          format: uri-reference
+        history:
           type: ["string", "null"]
           format: uri-reference
         openapi:
@@ -410,6 +433,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LanguageSummary"
+          description: Top languages across original (non-fork, non-excluded) public repositories.
+        top_languages_including_forks:
+          type: array
+          items:
+            $ref: "#/components/schemas/LanguageSummary"
+          description: Top languages across all public repositories including forks.
+        language_excluded_forks_count:
+          type: integer
+          minimum: 0
+          description: Number of forked or excluded repositories omitted from top_languages.
 
     RepositoryEntry:
       type: object
@@ -810,10 +843,164 @@ components:
         site_url:
           type: ["string", "null"]
           format: uri
+        status_url:
+          type: ["string", "null"]
+          format: uri
         version:
           type: ["string", "null"]
         license:
           type: ["string", "null"]
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/RepoLanguage"
+
+    AccountYearContribution:
+      type: object
+      additionalProperties: false
+      required:
+        - year
+        - total_contributions
+        - active_days
+      properties:
+        year:
+          type: integer
+          minimum: 2007
+        total_contributions:
+          type: integer
+          minimum: 0
+        active_days:
+          type: integer
+          minimum: 0
+
+    AccountEndpointsStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - catalog_json
+        - contributions_json
+        - status_json
+      properties:
+        catalog_json:
+          type: boolean
+        contributions_json:
+          type: boolean
+        status_json:
+          type: boolean
+
+    VersionCoverage:
+      type: object
+      additionalProperties: false
+      required:
+        - repositories_with_version
+        - total_repositories
+      properties:
+        repositories_with_version:
+          type: integer
+          minimum: 0
+        total_repositories:
+          type: integer
+          minimum: 0
+
+    CombinedYearContribution:
+      type: object
+      additionalProperties: false
+      required:
+        - year
+        - primary_contributions
+        - linked_contributions
+        - total_contributions
+        - active_accounts
+      properties:
+        year:
+          type: integer
+          minimum: 2007
+        primary_contributions:
+          type: integer
+          minimum: 0
+        linked_contributions:
+          type: integer
+          minimum: 0
+        total_contributions:
+          type: integer
+          minimum: 0
+        active_accounts:
+          type: integer
+          minimum: 0
+
+    HistorySnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - month
+        - generated_at
+        - total_accounts
+        - accounts_with_catalog_api_v1
+        - total_public_repositories
+        - total_commits_default_branch
+        - total_size_kb
+        - kreier_public_repositories
+        - kreier_commits
+      properties:
+        month:
+          type: string
+          pattern: "^\\d{4}-\\d{2}$"
+          examples: ["2027-01"]
+        generated_at:
+          $ref: "#/components/schemas/UtcTimestamp"
+        total_accounts:
+          type: integer
+          minimum: 0
+        accounts_with_catalog_api_v1:
+          type: integer
+          minimum: 0
+        total_public_repositories:
+          type: integer
+          minimum: 0
+        total_commits_default_branch:
+          type: integer
+          minimum: 0
+        total_size_kb:
+          type: integer
+          minimum: 0
+        total_contributions_all_years:
+          type: ["integer", "null"]
+          minimum: 0
+        kreier_public_repositories:
+          type: integer
+          minimum: 0
+        kreier_commits:
+          type: integer
+          minimum: 0
+        kreier_contributions:
+          type: ["integer", "null"]
+          minimum: 0
+
+    HistoryResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - api_spec
+        - generated_at
+        - hub_account
+        - snapshots
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        api_spec:
+          type: string
+          format: uri
+        generated_at:
+          $ref: "#/components/schemas/UtcTimestamp"
+        hub_account:
+          type: string
+          minLength: 1
+        snapshots:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistorySnapshot"
 
     AggregatedAccountEntry:
       type: object
@@ -902,6 +1089,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LanguageSummary"
+        yearly_contributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountYearContribution"
+        endpoints:
+          $ref: "#/components/schemas/AccountEndpointsStatus"
+        version_coverage:
+          $ref: "#/components/schemas/VersionCoverage"
         repositories:
           type: array
           items:
@@ -939,6 +1134,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AggregatedAccountEntry"
+        contributions_by_year:
+          type: array
+          items:
+            $ref: "#/components/schemas/CombinedYearContribution"
+          description: Combined yearly contributions across primary and linked accounts.
 
     StatusResponse:
       type: object

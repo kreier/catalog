@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "README.md"
+      - "CHANGELOG.md"
+      - "docs/**"
   schedule:
     # Monthly on the 2nd at 04:27 UTC so delayed 1st-of-month sibling builds finish first.
     - cron: "27 4 2 * *"
@@ -32,6 +36,9 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
 
       - name: Build Catalog API v1 JSON payloads
         env:
@@ -76,7 +83,7 @@ jobs:
           .venv-validate/bin/python scripts/validate_api.py --spec-only --export-spec --site-dir _site
 
       - name: Generate /api/v1/status.json (kreier/status-api)
-        uses: kreier/status-api/.github/actions/generate-status@main
+        uses: kreier/status-api/.github/actions/generate-status@4fcce6df8e4e2baa2231443371bc4ba7f5ebed02ef09909e882ef66ed4a16e8c
         with:
           site_dir: ./_site
           build_type: static

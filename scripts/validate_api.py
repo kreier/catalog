@@ -22,6 +22,7 @@ SCHEMA_MAP = {
     "catalog.json": "CatalogResponse",
     "contributions.json": "ContributionsResponse",
     "accounts.json": "AccountsOverviewResponse",
+    "history.json": "HistoryResponse",
     "status.json": "StatusResponse",
 }
 
