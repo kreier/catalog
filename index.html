@@ -103,19 +103,32 @@
     .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.15rem; }
     section { margin-top: 2.25rem; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
     .card img { display: block; width: 100%; height: auto; }
     .donut-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
     .donut-svg { width: 168px; height: 168px; flex: 0 0 auto; }
     .legend { list-style: none; margin: 0; padding: 0; flex: 1 1 200px; display: flex; flex-direction: column; gap: 0.28rem; font-size: 0.84rem; }
     .card-wide { grid-column: 1 / -1; }
-    .legend-compact { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); column-gap: 1.25rem; row-gap: 0.3rem; font-size: 0.82rem; }
+    .legend-compact {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+      column-gap: 2.5rem;
+      row-gap: 0.4rem;
+      font-size: 0.82rem;
+    }
+    .legend-compact li {
+      background: var(--bg);
+      border: 1px solid var(--row-border);
+      border-radius: 0.4rem;
+      padding: 0.25rem 0.6rem;
+    }
     .lang-toggles { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
-    .legend li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-variant-numeric: tabular-nums; min-width: 0; }
+    .legend li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-variant-numeric: tabular-nums; min-width: 0; }
     .legend-left { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; }
     .swatch { width: 0.7rem; height: 0.7rem; border-radius: 0.2rem; flex: 0 0 auto; }
     .legend-val { color: var(--muted); white-space: nowrap; }
     .stacked-svg, .trend-svg { display: block; width: 100%; height: auto; }
-    .stacked-svg { max-height: 250px; }
+    .stacked-svg { max-height: 270px; }
     .chart-legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.82rem; color: var(--muted); margin-top: 0.45rem; }
     .chart-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
     .year-bars { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.5rem; }
@@ -212,6 +225,9 @@
       color: var(--muted);
       font-size: 0.88rem;
     }
+    @media (max-width: 1080px) {
+      .grid-3 { grid-template-columns: 1fr; }
+    }
     @media (max-width: 860px) {
       .grid-2 { grid-template-columns: 1fr; }
       .year-row { grid-template-columns: 3rem 1fr 7.5rem; font-size: 0.82rem; }
@@ -223,7 +239,7 @@
     <div class="header-top">
       <div class="title-group">
         <h1>GitHub Catalog</h1>
-        <a class="version-badge" id="version-badge" href="https://github.com/kreier/catalog/releases" title="View release notes">v1.1.1</a>
+        <a class="version-badge" id="version-badge" href="https://github.com/kreier/catalog/releases" title="View release notes">v1.1.2</a>
       </div>
       <div class="segmented" role="group" aria-label="Color theme">
         <button type="button" data-theme-choice="auto" aria-pressed="true" title="Follow system theme">Auto</button>
@@ -283,11 +299,19 @@
         </article>
 
         <article class="card">
-          <div class="card-head"><h3>Release / tag coverage &amp; monthly history</h3></div>
+          <div class="card-head"><h3>Release / tag coverage</h3></div>
           <div class="donut-layout" id="version-chart"><p class="status-line">Loading…</p></div>
-          <div id="history-trend" style="margin-top: 0.9rem;"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h3>Licenses (all public repos)</h3></div>
+          <div class="donut-layout" id="license-chart"><p class="status-line">Loading…</p></div>
         </article>
       </div>
+      <article class="card" style="margin-top: 1rem;">
+        <div class="card-head"><h3>Monthly history trend</h3></div>
+        <div id="history-trend"><p class="status-line" style="margin: 0;">Loading…</p></div>
+      </article>
     </section>
 
     <section aria-labelledby="contributions-heading">
@@ -558,46 +582,59 @@
         container.textContent = "Combined yearly contributions unavailable.";
         return;
       }
-      const w = 560, h = 210, padL = 44, padR = 12, padT = 16, padB = 28;
+      const w = 920, h = 232, padL = 50, padR = 16, padT = 24, padB = 28;
       const innerW = w - padL - padR;
       const innerH = h - padT - padB;
-      const maxVal = Math.max(1, ...rows.map((r) => r.total_contributions));
+      const rawMax = Math.max(1, ...rows.map((r) => r.total_contributions));
+      const step = rawMax <= 5000 ? 1000 : (rawMax <= 12000 ? 2000 : 5000);
+      const axisMax = Math.max(step, Math.ceil(rawMax / step) * step);
+      const tickCount = Math.round(axisMax / step);
       const slot = innerW / rows.length;
-      const barW = Math.min(34, slot * 0.68);
+      const barW = Math.min(36, slot * 0.68);
 
       const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, class: "stacked-svg", role: "img", "aria-label": "Stacked yearly contributions across all accounts" });
 
-      for (let i = 0; i <= 4; i++) {
-        const val = Math.round((maxVal * i) / 4);
-        const y = padT + innerH - (innerH * i) / 4;
+      for (let i = 0; i <= tickCount; i++) {
+        const val = i * step;
+        const y = padT + innerH - (innerH * val) / axisMax;
         svg.append(svgEl("line", { x1: padL, y1: y, x2: w - padR, y2: y, stroke: "var(--row-border)", "stroke-width": 1 }));
-        svg.append(svgEl("text", { x: padL - 6, y: y + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 10 }, val.toLocaleString()));
+        svg.append(svgEl("text", { x: padL - 8, y: y + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 11 }, val.toLocaleString()));
       }
 
       rows.forEach((row, idx) => {
         const x = padL + idx * slot + (slot - barW) / 2;
-        const pH = (row.primary_contributions / maxVal) * innerH;
-        const lH = (row.linked_contributions / maxVal) * innerH;
+        const pH = (row.primary_contributions / axisMax) * innerH;
+        const lH = (row.linked_contributions / axisMax) * innerH;
+        const totalH = pH + lH;
         const g = svgEl("g");
         g.append(svgEl("title", {}, `${row.year}: ${row.total_contributions.toLocaleString()} total (${row.primary_contributions.toLocaleString()} @kreier, ${row.linked_contributions.toLocaleString()} linked, ${row.active_accounts} active account(s))`));
-        if (pH > 0) {
+        const drawPH = row.primary_contributions > 0 ? Math.max(2, pH) : 0;
+        const drawLH = row.linked_contributions > 0 ? Math.max(2, lH) : 0;
+        if (drawPH > 0) {
           g.append(svgEl("rect", {
-            x: x.toFixed(1), y: (padT + innerH - pH).toFixed(1),
-            width: barW.toFixed(1), height: pH.toFixed(1),
+            x: x.toFixed(1), y: (padT + innerH - drawPH).toFixed(1),
+            width: barW.toFixed(1), height: drawPH.toFixed(1),
             fill: "var(--bar-fill)", rx: 2,
           }));
         }
-        if (lH > 0) {
+        if (drawLH > 0) {
           g.append(svgEl("rect", {
-            x: x.toFixed(1), y: (padT + innerH - pH - lH).toFixed(1),
-            width: barW.toFixed(1), height: lH.toFixed(1),
+            x: x.toFixed(1), y: (padT + innerH - drawPH - drawLH).toFixed(1),
+            width: barW.toFixed(1), height: drawLH.toFixed(1),
             fill: "var(--linked-fill)", rx: 2,
           }));
         }
+        if (row.total_contributions > 0) {
+          const labelY = Math.max(12, padT + innerH - Math.max(totalH, drawPH + drawLH) - 6);
+          g.append(svgEl("text", {
+            x: (x + barW / 2).toFixed(1), y: labelY.toFixed(1),
+            "text-anchor": "middle", fill: "var(--muted)", "font-size": 10,
+          }, row.total_contributions.toLocaleString()));
+        }
         svg.append(g);
         svg.append(svgEl("text", {
-          x: (x + barW / 2).toFixed(1), y: h - 10,
-          "text-anchor": "middle", fill: "var(--muted)", "font-size": 10,
+          x: (x + barW / 2).toFixed(1), y: h - 9,
+          "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
         }, String(row.year)));
       });
       container.append(svg);
@@ -1055,6 +1092,35 @@
           ],
           `${Math.round((totalWithVer / Math.max(1, allAccountRepos.length)) * 100)}%`,
           "tagged"
+        );
+
+        const licenseCounts = {};
+        for (const r of allAccountRepos) {
+          const lic = r.license || "No license";
+          licenseCounts[lic] = (licenseCounts[lic] || 0) + 1;
+        }
+        const licSorted = Object.entries(licenseCounts).sort((a, b) => b[1] - a[1]);
+        const licTop = licSorted.slice(0, 5);
+        const licRest = licSorted.slice(5).reduce((sum, [, n]) => sum + n, 0);
+        const licSegments = licTop.map(([name, count], idx) => ({
+          label: name,
+          value: count,
+          color: name === "No license" ? "#8b949e" : PALETTE[idx % PALETTE.length],
+          detail: `${count} (${((count / Math.max(1, allAccountRepos.length)) * 100).toFixed(1)}%)`,
+        }));
+        if (licRest > 0) {
+          licSegments.push({
+            label: "Other",
+            value: licRest,
+            color: "#6e7681",
+            detail: `${licRest} (${((licRest / Math.max(1, allAccountRepos.length)) * 100).toFixed(1)}%)`,
+          });
+        }
+        renderDonut(
+          document.querySelector("#license-chart"),
+          licSegments,
+          String(licSorted.length),
+          "license types"
         );
 
         const combined = data.contributions_by_year || [];

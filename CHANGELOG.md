@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.2] - 2027-01-01
+
+### Added
+
+- Automatically scanned pre-account-creation GitHub contribution years back to `2008` in `scripts/build_catalog.py` (`discover_earliest_contribution_year`), picking up imported SourceForge contributions (e.g., `kreier`'s 9 contributions in `2011`, spanning `2011–2027`).
+- Added bar total labels on non-zero bars in the stacked **Contributions across all accounts** chart.
+- Added a **Licenses (all public repos)** donut chart beside **Catalog API v1 adoption** and **Release / tag coverage** in a balanced 3-column row.
+- Added a unit test for pre-creation year detection in `tests/test_build_catalog.py`.
+
+### Changed
+
+- Widened the **Most-used languages (@kreier)** legend column gap (`2.5rem`) and grouped each language/percentage pair in a subtle pill card so labels never appear attached to the neighboring column.
+- Widened the **Contributions across all accounts** SVG (`viewBox="0 0 920 232"`) for 17 continuous years (`2011–2027`) and snapped the y-axis ticks to clean multiples of `1,000` (`0`, `1,000`, `2,000`, `3,000`, `4,000`).
+
 ## [1.1.1] - 2027-01-01
 
 ### Added

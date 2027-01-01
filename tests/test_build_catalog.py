@@ -146,6 +146,25 @@ class BuildCatalogTests(unittest.TestCase):
         self.assertEqual(len(hist2["snapshots"]), 2)
         self.assertEqual(hist2["snapshots"][-1]["generated_at"], "2027-01-02T04:27:00Z")
 
+    def test_discover_earliest_contribution_year(self) -> None:
+        fake_response = {
+            "data": {
+                "user": {
+                    "y2010": {"contributionCalendar": {"totalContributions": 0}},
+                    "y2011": {"contributionCalendar": {"totalContributions": 9}},
+                    "y2017": {"contributionCalendar": {"totalContributions": 0}},
+                }
+            }
+        }
+        with mock.patch.object(bc, "http_request_json", return_value=(fake_response, {})):
+            self.assertEqual(bc.discover_earliest_contribution_year("kreier", 2018, "tok"), 2011)
+
+        empty_response = {"data": {"user": {"y2011": {"contributionCalendar": {"totalContributions": 0}}}}}
+        with mock.patch.object(bc, "http_request_json", return_value=(empty_response, {})):
+            self.assertEqual(bc.discover_earliest_contribution_year("kreier", 2018, "tok"), 2018)
+
+        self.assertEqual(bc.discover_earliest_contribution_year("old", 2008, "tok"), 2008)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -386,6 +386,44 @@ def compute_streaks(days_by_date: dict[str, int], today_iso: str) -> tuple[int, 
     return longest, current
 
 
+def discover_earliest_contribution_year(
+    login: str,
+    created_year: int,
+    token: str,
+    *,
+    earliest_possible: int = 2008,
+) -> int:
+    """Scan pre-account-creation years (back to 2008) for imported contributions."""
+    if created_year <= earliest_possible:
+        return created_year
+    aliases = [
+        f'y{yr}: contributionsCollection(from: "{yr}-01-01T00:00:00Z", to: "{yr}-12-31T23:59:59Z") '
+        "{ contributionCalendar { totalContributions } }"
+        for yr in range(earliest_possible, created_year)
+    ]
+    query = "query($login: String!) { user(login: $login) { " + " ".join(aliases) + " } }"
+    try:
+        body, _ = http_request_json(
+            GITHUB_GRAPHQL,
+            method="POST",
+            token=token,
+            payload={"query": query, "variables": {"login": login}},
+            accept="application/json",
+            retries=2,
+        )
+        user_obj = (body.get("data") or {}).get("user") or {}
+        found = [
+            yr
+            for yr in range(earliest_possible, created_year)
+            if int(((user_obj.get(f"y{yr}") or {}).get("contributionCalendar") or {}).get("totalContributions") or 0) > 0
+        ]
+        if found:
+            return min(found)
+    except Exception:
+        return created_year
+    return created_year
+
+
 def fetch_contributions(
     login: str,
     created_at_iso: str | None,
@@ -406,7 +444,8 @@ def fetch_contributions(
 
     now = datetime.now(timezone.utc)
     today_iso = now.date().isoformat()
-    from_year = int(created_at_iso[:4]) if created_at_iso and len(created_at_iso) >= 4 else now.year
+    created_year = int(created_at_iso[:4]) if created_at_iso and len(created_at_iso) >= 4 else now.year
+    from_year = discover_earliest_contribution_year(login, created_year, token)
     to_year = now.year
 
     query = """
