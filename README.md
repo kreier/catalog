@@ -1,4 +1,8 @@
-# catalog
+# Catalog of my GitHub Repositories
+
+![GitHub License](https://img.shields.io/github/license/kreier/catalog)
+![GitHub Release](https://img.shields.io/github/v/release/kreier/catalog)
+
 A catalog of my repositories here and in other accounts with some statistics.
 
 ## Contributions page
