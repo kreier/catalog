@@ -203,6 +203,50 @@ def fetch_commit_count(owner: str, repo_name: str, default_branch: str, token: s
     return count
 
 
+def fetch_latest_version(owner: str, repo_name: str, token: str | None) -> str | None:
+    encoded_owner = urllib.parse.quote(owner)
+    encoded_repo = urllib.parse.quote(repo_name)
+    try:
+        rel, _ = http_request_json(
+            f"{GITHUB_API}/repos/{encoded_owner}/{encoded_repo}/releases/latest",
+            token=token,
+            github_headers=True,
+            retries=2,
+        )
+        tag = rel.get("tag_name") if isinstance(rel, dict) else None
+        if isinstance(tag, str) and tag.strip():
+            return tag.strip()
+    except HttpStatusError as exc:
+        if exc.status != 404:
+            return None
+    except Exception:
+        return None
+
+    try:
+        tags, _ = http_request_json(
+            f"{GITHUB_API}/repos/{encoded_owner}/{encoded_repo}/tags?per_page=1",
+            token=token,
+            github_headers=True,
+            retries=2,
+        )
+        if isinstance(tags, list) and tags and isinstance(tags[0], dict):
+            name = tags[0].get("name")
+            if isinstance(name, str) and name.strip():
+                return name.strip()
+    except Exception:
+        return None
+    return None
+
+
+def probe_repo_status(login: str, repo_name: str, site_url: str | None = None) -> tuple[str | None, dict[str, Any] | None]:
+    base = site_url or derive_site_url(login, repo_name)
+    status_url = f"{base.rstrip('/')}/api/v1/status.json"
+    data = probe_json(status_url)
+    if isinstance(data, dict) and data.get("schema_version") == 1:
+        return status_url, data
+    return None, None
+
+
 def fetch_status_cache(url: str) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     try:
         data, _ = http_request_json(url, accept="application/json", retries=2)
@@ -678,6 +722,26 @@ def build_primary_catalog(
         }
         catalog_repos.append(repo_entry)
 
+    # Fill missing release/tag versions from GitHub API for non-archived repos without status-api version.
+    version_targets = [
+        r for r in catalog_repos
+        if r.get("version") is None and not (r.get("archived") and r.get("data_source") == "merged")
+    ]
+    if version_targets:
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+            future_map = {
+                pool.submit(fetch_latest_version, owner, r["name"], rest_token): r
+                for r in version_targets
+            }
+            for fut in as_completed(future_map):
+                repo_obj = future_map[fut]
+                try:
+                    ver = fut.result()
+                    if ver:
+                        repo_obj["version"] = ver
+                except Exception as exc:
+                    print(f"Warning: version lookup failed for {owner}/{repo_obj['name']}: {exc}", file=sys.stderr)
+
     contributions_payload: dict[str, Any] | None = None
     if include_contributions:
         contributions_payload, gql_source = fetch_contributions(
@@ -731,12 +795,51 @@ def build_primary_catalog(
     return catalog_payload, contributions_payload
 
 
-def probe_json(url: str) -> dict[str, Any] | None:
+def probe_json(url: str, timeout: int = 10) -> dict[str, Any] | None:
     try:
-        data, _ = http_request_json(url, accept="application/json", timeout=10, retries=1)
+        data, _ = http_request_json(url, accept="application/json", timeout=timeout, retries=1)
         return data if isinstance(data, dict) else None
     except Exception:
         return None
+
+
+def enrich_account_repos_metadata(
+    login: str,
+    repos: list[dict[str, Any]],
+    rest_token: str | None,
+) -> None:
+    """Fill missing version fields from per-repo status.json or GitHub releases/tags."""
+    missing_status = [r for r in repos if r.get("has_pages") and not r.get("version")]
+    if missing_status:
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+            futs = {
+                pool.submit(probe_repo_status, login, r["name"], r.get("site_url")): r
+                for r in missing_status
+            }
+            for fut in as_completed(futs):
+                repo_obj = futs[fut]
+                try:
+                    _, st_data = fut.result()
+                    if st_data and st_data.get("version"):
+                        repo_obj["version"] = str(st_data["version"])
+                except Exception:
+                    pass
+
+    missing_version = [r for r in repos if not r.get("version")]
+    if missing_version:
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+            futs = {
+                pool.submit(fetch_latest_version, login, r["name"], rest_token): r
+                for r in missing_version
+            }
+            for fut in as_completed(futs):
+                repo_obj = futs[fut]
+                try:
+                    ver = fut.result()
+                    if ver:
+                        repo_obj["version"] = ver
+                except Exception:
+                    pass
 
 
 def summarize_repo_for_accounts(repo: dict[str, Any]) -> dict[str, Any]:
@@ -859,6 +962,7 @@ def fetch_linked_account_summary(
                 "repositories": summarized_repos,
             }
         )
+        enrich_account_repos_metadata(login, entry["repositories"], rest_token)
         candidate_contrib = (
             account_cfg.get("contributions_api_url")
             or f"https://{login}.github.io/catalog/api/v1/contributions.json"
@@ -868,6 +972,24 @@ def fetch_linked_account_summary(
             if c_data and isinstance(c_data.get("totals"), dict):
                 entry["contributions_api_url"] = candidate_contrib
                 entry["contributions_all_years"] = int(c_data["totals"].get("total_contributions") or 0)
+            else:
+                contrib_payload, _ = fetch_contributions(
+                    login,
+                    created_at,
+                    {
+                        "login": login,
+                        "id": entry["id"],
+                        "name": entry["display_name"],
+                        "html_url": entry["html_url"],
+                        "catalog_url": entry["catalog_url"],
+                        "created_at": created_at,
+                    },
+                    graphql_token,
+                    rest_token,
+                    auth_mode,
+                )
+                if contrib_payload:
+                    entry["contributions_all_years"] = contrib_payload["totals"]["total_contributions"]
         return entry
 
     # 2. Check legacy repositories.json (e.g. flynn0/catalog).
@@ -994,6 +1116,7 @@ def fetch_linked_account_summary(
                 )
             entry["total_commits_default_branch"] = commits_sum
         entry["repositories"] = sort_account_repos(summarized_repos)
+        enrich_account_repos_metadata(login, entry["repositories"], rest_token)
 
         contrib_payload, _ = fetch_contributions(
             login,

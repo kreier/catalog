@@ -36,9 +36,9 @@
       "display_name": "aisvn-data",
       "active_since": "2020-05-24",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
+      "catalog_repo": "aisvn-data/catalog",
+      "catalog_url": "https://aisvn-data.github.io/catalog/",
+      "api_url": "https://aisvn-data.github.io/catalog/api/v1/catalog.json",
       "contributions_api_url": null
     },
     {
@@ -91,9 +91,9 @@
       "display_name": "The Promised Offspring",
       "active_since": "2026-09-07",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
+      "catalog_repo": "offspring26/catalog",
+      "catalog_url": "https://offspring26.github.io/catalog/",
+      "api_url": "https://offspring26.github.io/catalog/api/v1/catalog.json",
       "contributions_api_url": null
     },
     {
@@ -147,9 +147,9 @@
       "display_name": "kreiersync",
       "active_since": "2026-12-19",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
+      "catalog_repo": "kreiersync/catalog",
+      "catalog_url": "https://kreiersync.github.io/catalog/",
+      "api_url": "https://kreiersync.github.io/catalog/api/v1/catalog.json",
       "contributions_api_url": null
     }
   ]
