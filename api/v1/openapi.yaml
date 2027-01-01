@@ -204,7 +204,7 @@ components:
           type: ["string", "null"]
           format: email
           description: Optional public GitHub noreply commit email address.
-          examples: ["337196645+flynn0@users.noreply.github.com"]
+          examples: ["12345678+octocat@users.noreply.github.com"]
         html_url:
           type: string
           format: uri

@@ -39,7 +39,7 @@ For any future account migrating from a `repositories.json` format like:
 }
 ```
 
-Until `flynn0/catalog` adopts v1, `kreier/catalog` reads `repositories.json` as `legacy_repositories_json`. To upgrade `flynn0/catalog` to native v1 while keeping `repositories.json` alive for backwards compatibility:
+For any legacy account migrating from `repositories.json` to Catalog API v1 while keeping `repositories.json` alive for backwards compatibility:
 
 1. Generate `_site/api/v1/catalog.json` with `schema_version: 1`, `api_spec: "https://kreier.github.io/catalog/api/v1/openapi.yaml"`, UTC `YYYY-MM-DDTHH:MM:SSZ` timestamps, `account`, `schedule`, `links`, `summary`, and enriched `repositories`.
    - Map `account` string -> `account.login`.
@@ -47,7 +47,7 @@ Until `flynn0/catalog` adopts v1, `kreier/catalog` reads `repositories.json` as 
    - Add `full_name`, `default_branch`, `stars`, `forks`, `open_issues`, `archived`, `fork`, `has_pages`, and `data_source` to each repository entry.
 2. Optionally keep writing `_site/repositories.json` during migration, and update `index.html` to read `api/v1/catalog.json`.
 3. Add `kreier/status-api/.github/actions/generate-status@main` right before `actions/upload-pages-artifact@v5` to emit `_site/api/v1/status.json`.
-4. Keep the monthly cron on the 1st of the month between `01:00–03:30 UTC` (e.g., `flynn0/catalog` already uses `14 3 1 * *`) so sibling catalogs finish before the `kreier/catalog` hub runs at `27 4 1 * *`.
+4. Keep sibling monthly crons on the **1st of the month** (e.g., `flynn0/catalog` uses `14 3 1 * *`) so they finish even with GitHub Actions delays before the `kreier/catalog` hub runs on the **2nd at `04:27 UTC`** (`27 4 2 * *`).
 
 ## Minimal Workflow Snippet for New Account Catalogs
 

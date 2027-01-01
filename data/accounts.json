@@ -4,7 +4,7 @@
   "api_spec": "https://kreier.github.io/catalog/api/v1/openapi.yaml",
   "schedule": {
     "cadence": "monthly",
-    "cron": "27 4 1 * *"
+    "cron": "27 4 2 * *"
   },
   "accounts": [
     {
@@ -39,7 +39,7 @@
       "catalog_repo": "aisvn-data/catalog",
       "catalog_url": "https://aisvn-data.github.io/catalog/",
       "api_url": "https://aisvn-data.github.io/catalog/api/v1/catalog.json",
-      "contributions_api_url": null
+      "contributions_api_url": "https://aisvn-data.github.io/catalog/api/v1/contributions.json"
     },
     {
       "login": "ssisbit",
@@ -47,10 +47,10 @@
       "display_name": "ssisbit",
       "active_since": "2021-12-20",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
-      "contributions_api_url": null
+      "catalog_repo": "ssisbit/catalog",
+      "catalog_url": "https://ssisbit.github.io/catalog/",
+      "api_url": "https://ssisbit.github.io/catalog/api/v1/catalog.json",
+      "contributions_api_url": "https://ssisbit.github.io/catalog/api/v1/contributions.json"
     },
     {
       "login": "timeline24",
@@ -58,10 +58,10 @@
       "display_name": "Timeline 2024",
       "active_since": "2024-03-28",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
-      "contributions_api_url": null
+      "catalog_repo": "timeline24/catalog",
+      "catalog_url": "https://timeline24.github.io/catalog/",
+      "api_url": "https://timeline24.github.io/catalog/api/v1/catalog.json",
+      "contributions_api_url": "https://timeline24.github.io/catalog/api/v1/contributions.json"
     },
     {
       "login": "timeline25",
@@ -69,10 +69,10 @@
       "display_name": "Timeline 2025",
       "active_since": "2025-02-28",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
-      "contributions_api_url": null
+      "catalog_repo": "timeline25/catalog",
+      "catalog_url": "https://timeline25.github.io/catalog/",
+      "api_url": "https://timeline25.github.io/catalog/api/v1/catalog.json",
+      "contributions_api_url": "https://timeline25.github.io/catalog/api/v1/contributions.json"
     },
     {
       "login": "hviovn",
@@ -80,10 +80,10 @@
       "display_name": "hviovn",
       "active_since": "2026-02-08",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
-      "contributions_api_url": null
+      "catalog_repo": "hviovn/catalog",
+      "catalog_url": "https://hviovn.github.io/catalog/",
+      "api_url": "https://hviovn.github.io/catalog/api/v1/catalog.json",
+      "contributions_api_url": "https://hviovn.github.io/catalog/api/v1/contributions.json"
     },
     {
       "login": "offspring26",
@@ -94,7 +94,7 @@
       "catalog_repo": "offspring26/catalog",
       "catalog_url": "https://offspring26.github.io/catalog/",
       "api_url": "https://offspring26.github.io/catalog/api/v1/catalog.json",
-      "contributions_api_url": null
+      "contributions_api_url": "https://offspring26.github.io/catalog/api/v1/contributions.json"
     },
     {
       "login": "aikenf",
@@ -125,10 +125,10 @@
       "display_name": "baotrivn",
       "active_since": "2026-10-13",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
-      "contributions_api_url": null
+      "catalog_repo": "baotrivn/catalog",
+      "catalog_url": "https://baotrivn.github.io/catalog/",
+      "api_url": "https://baotrivn.github.io/catalog/api/v1/catalog.json",
+      "contributions_api_url": "https://baotrivn.github.io/catalog/api/v1/contributions.json"
     },
     {
       "login": "freetranslate",
@@ -136,7 +136,7 @@
       "display_name": "freetranslate",
       "active_since": "2026-11-04",
       "role": "linked",
-      "catalog_repo": null,
+      "catalog_repo": "freetranslate/catalog",
       "catalog_url": null,
       "api_url": null,
       "contributions_api_url": null

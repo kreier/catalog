@@ -963,33 +963,37 @@ def fetch_linked_account_summary(
             }
         )
         enrich_account_repos_metadata(login, entry["repositories"], rest_token)
-        candidate_contrib = (
-            account_cfg.get("contributions_api_url")
-            or f"https://{login}.github.io/catalog/api/v1/contributions.json"
-        )
-        if entry["contributions_all_years"] is None:
-            c_data = probe_json(candidate_contrib)
-            if c_data and isinstance(c_data.get("totals"), dict):
-                entry["contributions_api_url"] = candidate_contrib
-                entry["contributions_all_years"] = int(c_data["totals"].get("total_contributions") or 0)
+        candidate_contrib = account_cfg.get("contributions_api_url")
+        if not candidate_contrib:
+            links_contrib = (v1_data.get("links") or {}).get("contributions")
+            if isinstance(links_contrib, str) and links_contrib.strip():
+                candidate_contrib = urllib.parse.urljoin(candidate_v1, links_contrib.strip())
             else:
-                contrib_payload, _ = fetch_contributions(
-                    login,
-                    created_at,
-                    {
-                        "login": login,
-                        "id": entry["id"],
-                        "name": entry["display_name"],
-                        "html_url": entry["html_url"],
-                        "catalog_url": entry["catalog_url"],
-                        "created_at": created_at,
-                    },
-                    graphql_token,
-                    rest_token,
-                    auth_mode,
-                )
-                if contrib_payload:
-                    entry["contributions_all_years"] = contrib_payload["totals"]["total_contributions"]
+                candidate_contrib = f"https://{login}.github.io/catalog/api/v1/contributions.json"
+
+        c_data = probe_json(candidate_contrib)
+        if c_data and isinstance(c_data.get("totals"), dict):
+            entry["contributions_api_url"] = candidate_contrib
+            if entry["contributions_all_years"] is None:
+                entry["contributions_all_years"] = int(c_data["totals"].get("total_contributions") or 0)
+        elif entry["contributions_all_years"] is None:
+            contrib_payload, _ = fetch_contributions(
+                login,
+                created_at,
+                {
+                    "login": login,
+                    "id": entry["id"],
+                    "name": entry["display_name"],
+                    "html_url": entry["html_url"],
+                    "catalog_url": entry["catalog_url"],
+                    "created_at": created_at,
+                },
+                graphql_token,
+                rest_token,
+                auth_mode,
+            )
+            if contrib_payload:
+                entry["contributions_all_years"] = contrib_payload["totals"]["total_contributions"]
         return entry
 
     # 2. Check legacy repositories.json (e.g. flynn0/catalog).
@@ -1170,6 +1174,7 @@ def fetch_linked_account_summary(
                 )
                 for r in l_repos
             ])
+            enrich_account_repos_metadata(login, entry["repositories"], rest_token)
             entry["error"] = f"Partial REST enrichment failed: {str(exc)[:180]}"
         else:
             entry["error"] = str(exc)[:220]

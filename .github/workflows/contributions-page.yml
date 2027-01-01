@@ -5,8 +5,8 @@ on:
     branches:
       - main
   schedule:
-    # Monthly at 04:27 UTC on the 1st (after sibling catalogs such as flynn0 at 03:14 UTC).
-    - cron: "27 4 1 * *"
+    # Monthly on the 2nd at 04:27 UTC so delayed 1st-of-month sibling builds finish first.
+    - cron: "27 4 2 * *"
   workflow_dispatch:
 
 permissions:

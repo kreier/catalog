@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.1] - 2027-01-01
+
+### Fixed
+
+- Moved the monthly hub cron from `27 4 1 * *` to `27 4 2 * *` (2nd of each month at `04:27 UTC`) so delayed 1st-of-month sibling workflows finish before aggregation.
+- Resolved and populated `contributions_api_url` in `accounts.json` independently of whether `summary.contributions_all_years` is already set in a sibling `catalog.json`.
+- Replaced `flynn0`'s noreply email example in `api/v1/openapi.yaml` with a neutral example (`12345678+octocat@users.noreply.github.com`).
+- Updated `data/accounts.json` to register all 10 live `catalog_api_v1` repositories (plus `freetranslate/catalog` scaffold) and their `contributions_api_url` endpoints.
+- Added `enrich_account_repos_metadata` to the partial-REST `legacy_repositories_json` fallback branch in `scripts/build_catalog.py`.
+- Removed stale migration wording in `docs/ADOPTION.md`.
+
 ## [1.0.0] - 2027-01-01
 
 ### Added

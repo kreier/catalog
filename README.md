@@ -7,7 +7,7 @@ A catalog of my public repositories, all-years contribution history, and linked 
 
 ## Live site & API
 
-View the [catalog and contribution overview](https://kreier.github.io/catalog/). GitHub Actions refreshes it **monthly** on the 1st at `04:27 UTC` (after sibling catalogs such as `flynn0/catalog` at `03:14 UTC`) and also runs on pushes to `main` and manual `workflow_dispatch`.
+View the [catalog and contribution overview](https://kreier.github.io/catalog/). GitHub Actions refreshes it **monthly** on the **2nd at `04:27 UTC`** (giving delayed 1st-of-month sibling catalog workflows time to finish) and also runs on pushes to `main` and manual `workflow_dispatch`.
 
 | Endpoint | Role | Description |
 | :--- | :--- | :--- |
@@ -28,6 +28,8 @@ See [docs/ADOPTION.md](docs/ADOPTION.md) for how `flynn0/catalog` and future `<a
    - Aggregates every account in [`data/accounts.json`](data/accounts.json) (without storing email addresses for linked accounts), preferring native `/api/v1/catalog.json` (such as `flynn0/catalog`), then legacy `repositories.json`, and falling back to the public GitHub API.
 2. `lowlighter/metrics@v3.34` renders `contributions-all-years.svg` and `isometric-commit-calendar.svg` using `secrets.METRICS_TOKEN` when configured or falling back to `secrets.GITHUB_TOKEN` for public data.
 3. `scripts/validate_api.py` exports `openapi.json` from `api/v1/openapi.yaml` and validates every generated JSON payload against the OpenAPI 3.1.0 schemas.
+
+See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Optional `METRICS_TOKEN`
 
