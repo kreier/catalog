@@ -102,9 +102,9 @@
       "display_name": "aikenf",
       "active_since": "2026-10-02",
       "role": "linked",
-      "catalog_repo": null,
-      "catalog_url": null,
-      "api_url": null,
+      "catalog_repo": "aikenf/catalog",
+      "catalog_url": "https://aikenf.github.io/catalog/",
+      "api_url": "https://aikenf.github.io/catalog/api/v1/catalog.json",
       "contributions_api_url": null
     },
     {
@@ -137,8 +137,8 @@
       "active_since": "2026-11-04",
       "role": "linked",
       "catalog_repo": "freetranslate/catalog",
-      "catalog_url": null,
-      "api_url": null,
+      "catalog_url": "https://freetranslate.github.io/catalog/",
+      "api_url": "https://freetranslate.github.io/catalog/api/v1/catalog.json",
       "contributions_api_url": null
     },
     {
