@@ -8,6 +8,7 @@
 - Added `/api/v1/history.json` (`HistoryResponse`) to track monthly ecosystem growth snapshots.
 - Added combined multi-account yearly contribution rollup (`contributions_by_year`), per-account `yearly_contributions`, `endpoints` compliance status, `version_coverage`, and optional `status_url` / `languages` fields on `AccountRepositorySummary`.
 - Added inline SVG visualizations to `index.html`: Languages donut/bars with **Original only / All public** toggle, stacked multi-account contributions bar chart, catalog adoption & version coverage donuts, and monthly growth trend card.
+- Added an `Auto` / `Light` / `Dark` color theme switch (persisted in `localStorage`) and a header release version badge (populated dynamically from `/api/v1/status.json` with `v1.1.0` fallback).
 - Added `@kreier` / `All accounts` scope toggle to search and sort all repositories across every monitored account, plus endpoint compliance badges in the linked accounts table.
 - Added stdlib unit tests in `tests/test_build_catalog.py` and ran them in CI.
 
